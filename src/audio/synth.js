@@ -198,9 +198,9 @@ let wet = null;
 let shaper = null;
 let shaperDrive = 0;
 let glitchTimer = 0;
-const DISTORT_WET_MAX = 0.5;  // part de son saturé au maximum
-const GLITCH_RATE = 9;        // nombre de bugs par seconde (environ) molette en haut
-const CRACKLE_VOLUME = 0.3;   // force des craquements
+const DISTORT_WET_MAX = 0.3;  // part de son saturé au maximum (adouci, était 0.5)
+const GLITCH_RATE = 5;        // nombre de bugs par seconde (environ) molette en haut (adouci, était 9)
+const CRACKLE_VOLUME = 0.18;  // force des craquements (adouci, était 0.3)
 const VIDEO_SKIP_CHANCE = 0.2; // part des bugs qui font sauter une vidéo en arrière
 const videos = new Map();     // <video> branchée en ce moment → { source, level, meter, volume }
 let levelTimer = 0;           // réglage automatique du volume des vidéos
@@ -224,7 +224,7 @@ function applyDistortion() {
   if (!ctx) return;
   const now = ctx.currentTime;
   // Dureté de la saturation : douce au début, plus dure en montant (courbe recalculée par paliers).
-  const drive = Math.round((1 + 8 * distortion) * 4) / 4;
+  const drive = Math.round((1 + 4 * distortion) * 4) / 4; // (adouci, était 1 + 8 ×)
   if (drive !== shaperDrive) {
     shaper.curve = saturationCurve(drive);
     shaperDrive = drive;
@@ -236,7 +236,7 @@ function applyDistortion() {
 // Creux de volume arrondi (pas de coupure sèche qui claque) :
 // le son descend à « depth » en FADE secondes, y reste, puis remonte.
 const FADE = 0.008;
-const DIP_DEPTH = [0.04, 0.3]; // le son ne disparaît jamais complètement (0 = silence, 1 = rien)
+const DIP_DEPTH = [0.3, 0.6]; // le son ne disparaît jamais complètement (0 = silence, 1 = rien) (adouci, était [0.04, 0.3])
 function dip(at, length, depth) {
   const g = gate.gain;
   g.setValueAtTime(1, at);
@@ -408,7 +408,7 @@ export function setVideoVolume(video, value) {
 // d'autant plus fort qu'on la bouge vite. Les messages de la molette arrivent en rafale :
 // au plus un « grattement » toutes les KNOB_MIN_MS millisecondes.
 const KNOB_MIN_MS = 35;
-const KNOB_SENSITIVITY = 25; // plus grand = réagit plus fort à un petit mouvement
+const KNOB_SENSITIVITY = 12; // plus grand = réagit plus fort à un petit mouvement (adouci, était 25)
 let lastKnob = 0;
 let knobMoved = 0; // mouvement accumulé depuis le dernier grattement
 

@@ -33,7 +33,10 @@ export const EFFECT_MAX = 2; // 200 %
 export const DESTROY = { id: "destroy", label: "destruction (molette)" };
 export const DESTROY_DEFAULT = 0.15;
 export const DESTROY_STEP = 0.05; // pas des touches 1 / 2 (20 crans du propre au détruit)
-const SHAKE_MAX = 14; // tremblement / distorsion × 14 en haut de la molette
+const SHAKE_MAX = 7; // tremblement / distorsion × 7 en haut de la molette (était × 14 : trop violent)
+// Force des effets de destruction en plus (RGB, neige, bandes, déchirures…) molette en haut :
+// 1 = d'origine (très violent), 0.55 = adouci.
+const WRECK_STRENGTH = 0.55;
 // Courbe choisie pour que DESTROY_DEFAULT donne exactement ×1.
 const SHAKE_CURVE = Math.log(SHAKE_MAX) / Math.log(1 / DESTROY_DEFAULT);
 const SCALED = ["jitter", "distort"];
@@ -50,7 +53,7 @@ export function shakeAmount(settings) {
 // Effets de destruction en plus (RGB, neige, bandes…) : 0 jusqu'au réglage normal, puis → 1.
 export function wreckLevel(settings) {
   const d = (clamp01(settings.destroy) - DESTROY_DEFAULT) / (1 - DESTROY_DEFAULT);
-  return Math.pow(Math.max(0, d), 1.3);
+  return WRECK_STRENGTH * Math.pow(Math.max(0, d), 1.3);
 }
 
 export const SOUNDS = [
