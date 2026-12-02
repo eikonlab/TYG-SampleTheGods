@@ -2,8 +2,9 @@
  * figlet.js — GRANDES LETTRES EN CARACTÈRES (police « ANSI Shadow » de figlet)
  * ------------------------------------------------------------
  * figlet("PLAY THE") → 6 lignes de texte dessinant les lettres.
- * Utilisé par : SleepScreen.jsx (« play the piano » en haut de l'écran de veille).
- * Seules les lettres utilisées par les phrases sont dessinées : pour une nouvelle
+ * Utilisé par : SleepScreen.jsx (« play the piano » en haut de l'écran de veille)
+ *               et Stage.jsx (l'année, à chaque changement d'année).
+ * Seuls les chiffres, « - » et les lettres utilisées sont dessinés : pour une nouvelle
  * phrase, ajouter ses lettres manquantes dans GLYPHS (6 lignes chacune).
  */
 
@@ -25,6 +26,17 @@ const GLYPHS = {
   U: ["██╗   ██╗", "██║   ██║", "██║   ██║", "██║   ██║", "╚██████╔╝", " ╚═════╝ "],
   V: ["██╗   ██╗", "██║   ██║", "██║   ██║", "╚██╗ ██╔╝", " ╚████╔╝ ", "  ╚═══╝  "],
   Y: ["██╗   ██╗", "╚██╗ ██╔╝", " ╚████╔╝ ", "  ╚██╔╝  ", "   ██║   ", "   ╚═╝   "],
+  0: [" ██████╗ ", "██╔═████╗", "██║██╔██║", "████╔╝██║", "╚██████╔╝", " ╚═════╝ "],
+  1: [" ██╗", "███║", "╚██║", " ██║", " ██║", " ╚═╝"],
+  2: ["██████╗ ", "╚════██╗", " █████╔╝", "██╔═══╝ ", "███████╗", "╚══════╝"],
+  3: ["██████╗ ", "╚════██╗", " █████╔╝", " ╚═══██╗", "██████╔╝", "╚═════╝ "],
+  4: ["██╗  ██╗", "██║  ██║", "███████║", "╚════██║", "     ██║", "     ╚═╝"],
+  5: ["███████╗", "██╔════╝", "███████╗", "╚════██║", "███████║", "╚══════╝"],
+  6: [" ██████╗ ", "██╔════╝ ", "███████╗ ", "██╔═══██╗", "╚██████╔╝", " ╚═════╝ "],
+  7: ["███████╗", "╚════██║", "    ██╔╝", "   ██╔╝ ", "   ██║  ", "   ╚═╝  "],
+  8: [" █████╗ ", "██╔══██╗", "╚█████╔╝", "██╔══██╗", "╚█████╔╝", " ╚════╝ "],
+  9: [" █████╗ ", "██╔══██╗", "╚██████║", " ╚═══██║", " █████╔╝", " ╚════╝ "],
+  "-": ["      ", "      ", "█████╗", "╚════╝", "      ", "      "],
   " ": ["   ", "   ", "   ", "   ", "   ", "   "],
 };
 

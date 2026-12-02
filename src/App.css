@@ -209,7 +209,10 @@ button {
   margin-bottom: auto;
 }
 
-.sleep-play-art {
+/* Même style pour l'année en grandes lettres à chaque changement d'année (Stage.jsx). */
+.sleep-play-art,
+.term-figlet {
+  flex-shrink: 0;
   margin: 6px 0 0;
   font-family: var(--mono);
   font-size: clamp(6px, 0.9vw, 11px);
@@ -229,7 +232,8 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sleep-play-art {
+  .sleep-play-art,
+  .term-figlet {
     animation: none;
   }
 }

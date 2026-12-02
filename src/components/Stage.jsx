@@ -6,6 +6,7 @@ import { LangContext, useT } from "../i18n.js";
 import SleepScreen from "./SleepScreen.jsx";
 import { SLEEP_PROMPT } from "../constants.js";
 import { attachVideo, setVideoVolume } from "../audio/synth.js";
+import { figlet } from "./figlet.js";
 
 /*
  * Stage.jsx — LA SCÈNE (un terminal)
@@ -187,6 +188,10 @@ function TextEntry({ entry, isLast }) {
         <div className="term-line">
           <PromptIcon /> <span className={`term-highlight${isLast ? " is-latest" : ""}`}>cd {toAscii(entry.year)}/</span>
         </div>
+        {/* L'année en grandes lettres, comme « play the piano » sur l'écran de veille. */}
+        <pre className="term-figlet" aria-label={entry.year}>
+          {figlet(toAscii(entry.year))}
+        </pre>
         {/* is-clip : la ligne est coupée net au bord, sans "…" */}
         <div className="term-line dim is-clip">
           {"  "}
