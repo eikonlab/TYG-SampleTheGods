@@ -297,35 +297,108 @@ button {
   object-fit: contain;
 }
 
-/* Apparition (très courte), dans le style du terminal : l'image s'imprime de haut en bas
-   par à-coups (comme les lignes du terminal, steps), sous une barre grise de la couleur
-   du curseur █. Le cache noir sous la barre descend avec elle et découvre l'image. */
-.term-box::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    transparent 50%,
-    var(--text) 50%,
-    var(--text) calc(50% + 2px),
-    #000000 calc(50% + 2px),
-    #000000 100%
-  );
-  background-size: 100% 200%;
-  background-position: 0 0;
-  animation: term-img-scan 0.28s steps(7, end);
+/* Apparition (très courte) déstructurée, images seulement (pas les vidéos).
+   Toujours DE HAUT EN BAS, comme une image qui se charge, mais chaque image tire au
+   hasard un chargement « bugué » différent (Stage.jsx, APPEARS) :
+     steady : régulier, en tremblant
+     stall  : se bloque au milieu, puis tout arrive d'un coup
+     rewind : avance, recule (bande perdue), repart
+     chunks : gros paquets très décalés
+     flash  : l'image entière flashe, disparaît, puis se charge
+     jerky  : ligne à ligne, saccadé, avec un gros saut
+   Par à-coups (steps) et décalée à gauche/droite, comme un signal mal reçu.
+   Rien n'est dessiné par-dessus (pas de trait). */
+.term-box > img.term-img {
+  animation: 0.32s;
+}
+.term-box > img.appear-steady { animation-name: appear-steady; animation-duration: 0.32s; }
+.term-box > img.appear-stall { animation-name: appear-stall; animation-duration: 0.5s; }
+.term-box > img.appear-rewind { animation-name: appear-rewind; animation-duration: 0.42s; }
+.term-box > img.appear-chunks { animation-name: appear-chunks; animation-duration: 0.34s; }
+.term-box > img.appear-flash { animation-name: appear-flash; animation-duration: 0.4s; }
+.term-box > img.appear-jerky { animation-name: appear-jerky; animation-duration: 0.38s; }
+
+@keyframes appear-steady {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  11%  { clip-path: inset(0 0 86% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  22%  { clip-path: inset(0 0 74% 0); transform: translateX(4%); animation-timing-function: steps(1, end); }
+  33%  { clip-path: inset(0 0 61% 0); transform: translateX(-1.5%); animation-timing-function: steps(1, end); }
+  44%  { clip-path: inset(0 0 48% 0); transform: translateX(2.5%); animation-timing-function: steps(1, end); }
+  56%  { clip-path: inset(0 0 36% 0); transform: translateX(-4%); animation-timing-function: steps(1, end); }
+  67%  { clip-path: inset(0 0 24% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  78%  { clip-path: inset(0 0 13% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  89%  { clip-path: inset(0 0 4% 0); transform: translateX(0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
 }
 
-@keyframes term-img-scan {
-  0%   { background-position: 0 100%; }
-  100% { background-position: 0 0; }
+@keyframes appear-stall {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  8%   { clip-path: inset(0 0 84% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  16%  { clip-path: inset(0 0 66% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  24%  { clip-path: inset(0 0 55% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 55% 0); transform: translateX(-5%); animation-timing-function: steps(1, end); }
+  78%  { clip-path: inset(0 0 52% 0); transform: translateX(6%); animation-timing-function: steps(1, end); }
+  86%  { clip-path: inset(0 0 10% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-rewind {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  10%  { clip-path: inset(0 0 80% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 58% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  30%  { clip-path: inset(0 0 40% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  40%  { clip-path: inset(0 0 70% 0); transform: translateX(5%); animation-timing-function: steps(1, end); }
+  50%  { clip-path: inset(0 0 62% 0); transform: translateX(-4%); animation-timing-function: steps(1, end); }
+  60%  { clip-path: inset(0 0 38% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 20% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  80%  { clip-path: inset(0 0 32% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 6% 0); transform: translateX(-0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-chunks {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  35%  { clip-path: inset(0 0 62% 0); transform: translateX(-8%); animation-timing-function: steps(1, end); }
+  55%  { clip-path: inset(0 0 62% 0); transform: translateX(6%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 22% 0); transform: translateX(-6%); animation-timing-function: steps(1, end); }
+  88%  { clip-path: inset(0 0 22% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-flash {
+  0%   { clip-path: inset(0); transform: translateX(-6%); animation-timing-function: steps(1, end); }
+  8%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 88% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  32%  { clip-path: inset(0 0 72% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  44%  { clip-path: inset(0 0 56% 0); transform: translateX(4%); animation-timing-function: steps(1, end); }
+  56%  { clip-path: inset(0 0 42% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  68%  { clip-path: inset(0 0 28% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  80%  { clip-path: inset(0 0 14% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 5% 0); transform: translateX(0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-jerky {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  6%   { clip-path: inset(0 0 95% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  12%  { clip-path: inset(0 0 90% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  18%  { clip-path: inset(0 0 84% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  24%  { clip-path: inset(0 0 80% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  30%  { clip-path: inset(0 0 74% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  36%  { clip-path: inset(0 0 70% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  42%  { clip-path: inset(0 0 40% 0); transform: translateX(9%); animation-timing-function: steps(1, end); }
+  50%  { clip-path: inset(0 0 40% 0); transform: translateX(-7%); animation-timing-function: steps(1, end); }
+  58%  { clip-path: inset(0 0 34% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  66%  { clip-path: inset(0 0 28% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  74%  { clip-path: inset(0 0 20% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  82%  { clip-path: inset(0 0 12% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 5% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .term-box::after {
+  .term-box > img.term-img {
     animation: none;
   }
 }

@@ -23,6 +23,16 @@ import { attachVideo, setVideoVolume } from "../audio/synth.js";
  * la même ligne, à la même hauteur, qui se partagent la largeur.
  */
 
+// Chargements « bugués » des images, toujours de haut en bas (animations appear-… dans
+// App.css) : un au hasard par image, jamais deux fois le même d'affilée.
+const APPEARS = ["steady", "stall", "rewind", "chunks", "flash", "jerky"];
+let lastAppear = "";
+function randomAppear() {
+  const choices = APPEARS.filter((name) => name !== lastAppear);
+  lastAppear = choices[Math.floor(Math.random() * choices.length)];
+  return lastAppear;
+}
+
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un cadre : titre dans le filet du haut, date (ou lecture vidéo) dans celui du bas.
@@ -32,6 +42,7 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
   const [duration, setDuration] = useState(item.duration || 0);
   const [ended, setEnded] = useState(false);
   const videoRef = useRef(null);
+  const [appear] = useState(randomAppear); // tirée une fois, à l'apparition du cadre
 
   // Son de la vidéo : activé tout de suite. Si le navigateur refuse le son avant toute action
   // de l'utilisateur, la vidéo démarre sans le son, puis le son s'active au premier clic ou à la
@@ -107,7 +118,7 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
         />
       ) : (
         <img
-          className="term-img"
+          className={`term-img appear-${appear}`}
           style={{ aspectRatio: aspect }}
           src={item.src}
           alt={item.name}
