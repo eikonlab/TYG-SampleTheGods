@@ -200,6 +200,40 @@ button {
   animation: term-cursor-blink 1s steps(1, end) infinite;
 }
 
+/* ÉCRAN DE VEILLE : en haut, « young gods ~ % figlet play the piano » puis sa sortie
+   en petites lettres de blocs, alignée à gauche comme une vraie sortie de terminal.
+   margin-bottom: auto le colle en haut (le reste du terminal reste collé en bas).
+   De temps en temps, la sortie « accroche » (petit décalage), comme les images. */
+.sleep-play {
+  flex-shrink: 0;
+  margin-bottom: auto;
+}
+
+.sleep-play-art {
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: clamp(6px, 0.9vw, 11px);
+  line-height: 1;
+  white-space: pre;
+  color: var(--text);
+  animation: sleep-play-glitch 5.3s steps(1, end) infinite;
+}
+
+@keyframes sleep-play-glitch {
+  0%, 100% { transform: none; clip-path: none; }
+  71%      { transform: translateX(-4px); clip-path: inset(0 0 55% 0); }
+  72%      { transform: translateX(3px); clip-path: inset(40% 0 0 0); }
+  73%      { transform: none; clip-path: none; }
+  91%      { transform: translateX(2px); clip-path: inset(20% 0 30% 0); }
+  92%      { transform: none; clip-path: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-play-art {
+    animation: none;
+  }
+}
+
 /* ÉCRAN DE VEILLE (SleepScreen.jsx) : photo d'archive dessinée en caractères */
 .sleep-art {
   flex-shrink: 0;

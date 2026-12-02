@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SLEEP_PROMPT } from "../constants.js";
 import { YEARS } from "../data/years.js";
 import { useT } from "../i18n.js";
 import { mediaDate, toAscii } from "./format.js";
+import { figlet } from "./figlet.js";
 
 /*
  * SleepScreen.jsx — ÉCRAN DE VEILLE (en bas du terminal)
@@ -28,6 +29,23 @@ import { mediaDate, toAscii } from "./format.js";
  *   DECAY_MS  = durée de la désagrégation
  *   GLITCH    = probabilité d'un petit accroc à chaque image (~60 par seconde) pendant l'affichage
  */
+
+// « Joue du piano » en haut de l'écran de veille, dans une langue au hasard à chaque
+// nouvelle photo (jamais deux fois la même d'affilée). Chaque phrase = 2 lignes de grandes lettres.
+const PLAY_TEXTS = [
+  { command: "play the piano", lines: ["PLAY THE", "PIANO"] },
+  { command: "joue du piano", lines: ["JOUE DU", "PIANO"] },
+  { command: "spiel klavier", lines: ["SPIEL", "KLAVIER"] },
+];
+let lastPlay = -1;
+function randomPlay() {
+  let i;
+  do i = randomInt(PLAY_TEXTS.length);
+  while (PLAY_TEXTS.length > 1 && i === lastPlay);
+  lastPlay = i;
+  const { command, lines } = PLAY_TEXTS[i];
+  return { command, art: lines.map(figlet).join("\n\n") };
+}
 
 const RAMP = " .,:;-~=+*xX%#@";
 const NOISE = "!/\\|_-=+*<>#%@01";
@@ -98,12 +116,12 @@ function imageToArt(img, cols, rows) {
   return lines;
 }
 
-// Taille du dessin : remplit la place libre du terminal en gardant les proportions de la photo.
-function measure(terminal, aspect) {
+// Taille du dessin : remplit la place libre du terminal (sous « PLAY ») en gardant les proportions de la photo.
+function measure(terminal, aspect, reserved = 0) {
   const style = getComputedStyle(terminal);
   const lineH = parseFloat(style.lineHeight) || 28;
   const width = terminal.clientWidth - 2 * (parseFloat(style.paddingLeft) || 16);
-  const height = terminal.clientHeight - 2 * (parseFloat(style.paddingTop) || 16) - 5 * (lineH + 4);
+  const height = terminal.clientHeight - 2 * (parseFloat(style.paddingTop) || 16) - 5 * (lineH + 4) - reserved;
   const [minSize, maxSize] = ART_SIZE;
   const size = Math.min(maxSize, Math.max(minSize, Math.round(height / 80)));
   let rows = Math.floor(height / size);
@@ -124,9 +142,14 @@ export default function SleepScreen({ since }) {
   const scanRef = useRef(null); // ligne jaune (balayage / accroc)
   const afterRef = useRef(null); // lignes en dessous
   const captionRef = useRef(null);
+  const playRef = useRef(null);
+  const playCommandRef = useRef(null);
+  const playArtRef = useRef(null);
+  const [firstPlay] = useState(randomPlay);
 
   useEffect(() => {
     let cancelled = false;
+    let turn = 0;
     let timer = 0;
     let frame = 0;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -172,7 +195,19 @@ export default function SleepScreen({ since }) {
         }
         if (cancelled) return;
 
-        const { cols, rows, size } = measure(terminal, img.naturalWidth / img.naturalHeight || 1.5);
+        // Nouvelle photo → « joue du piano » dans une autre langue (sauf au tout premier tour).
+        if (turn++ > 0 && playArtRef.current) {
+          const play = randomPlay();
+          playCommandRef.current.textContent = play.command;
+          playArtRef.current.textContent = play.art;
+          playArtRef.current.setAttribute("aria-label", play.command);
+        }
+
+        const { cols, rows, size } = measure(
+          terminal,
+          img.naturalWidth / img.naturalHeight || 1.5,
+          playRef.current ? playRef.current.offsetHeight + 12 : 0,
+        );
         const art = imageToArt(img, cols, rows);
         const pre = artRef.current;
         pre.style.fontSize = `${size}px`;
@@ -266,6 +301,15 @@ export default function SleepScreen({ since }) {
 
   return (
     <>
+      {/* En haut : sortie d'une commande, comme si on avait tapé figlet dans le terminal. */}
+      <div className="sleep-play" ref={playRef}>
+        <div className="term-line">
+          {SLEEP_PROMPT} figlet <span ref={playCommandRef}>{firstPlay.command}</span>
+        </div>
+        <pre className="sleep-play-art" ref={playArtRef} aria-label={firstPlay.command}>
+          {firstPlay.art}
+        </pre>
+      </div>
       <div className="term-line dim">Last login: {loginDate(since)} on console</div>
       <div className="term-line is-clip">
         {SLEEP_PROMPT} <span ref={commandRef} />
