@@ -215,7 +215,7 @@ button {
   flex-shrink: 0;
   margin: 6px 0 0;
   font-family: var(--mono);
-  font-size: clamp(6px, 0.9vw, 11px);
+  font-size: clamp(8px, 1.3vw, 16px); /* demi-blocs : 3 lignes de haut, on peut grossir un peu */
   line-height: 1;
   white-space: pre;
   color: var(--text);

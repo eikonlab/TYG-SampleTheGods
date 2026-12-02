@@ -44,7 +44,7 @@ function randomPlay() {
   while (PLAY_TEXTS.length > 1 && i === lastPlay);
   lastPlay = i;
   const { command, lines } = PLAY_TEXTS[i];
-  return { command, art: lines.map(figlet).join("\n\n") };
+  return { command, art: lines.map(figlet).join("\n") };
 }
 
 const RAMP = " .,:;-~=+*xX%#@";
