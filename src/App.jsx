@@ -128,6 +128,8 @@ export default function App() {
     }
     return { wake, keepAwake };
   });
+  // Interface affichée : on retire l'écran de chargement (voir index.html).
+  useEffect(() => window.chargement?.fini(), []);
   useEffect(() => {
     window.addEventListener("keydown", keepAwake, true);
     return () => {

@@ -4,9 +4,191 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Archives</title>
+  <!--
+    ÉCRAN DE CHARGEMENT
+    Affiché tout de suite, avant que le programme (src/main.jsx) soit prêt, à la place
+    d'une page blanche. Il explique chaque étape du démarrage :
+      1. lecture du disque TYG-eikon par le serveur (progression demandée à /__chargement,
+         voir scanProgress dans vite.config.js) ;
+      2. chargement du programme (fichiers du site) ;
+      3. préparation de l'interface (main.jsx appelle chargement.etape) ;
+    puis App.jsx appelle chargement.fini() et l'écran disparaît en fondu.
+  -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; }
+    #chargement {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; align-items: center; justify-content: center;
+      background: #000; color: #d8d8d8;
+      font: 16px/1.6 "Intel One Mono", Consolas, "Lucida Console", "DejaVu Sans Mono", monospace;
+      transition: opacity 0.5s;
+    }
+    #chargement.fini { opacity: 0; pointer-events: none; }
+    #chargement .boite { width: min(640px, 86vw); }
+    #chargement .titre { color: #6a6a6a; margin-bottom: 1.2em; }
+    #chargement .titre b { color: #ecbf29; font-weight: normal; }
+    #chargement .barre { white-space: pre; color: #ecbf29; overflow: hidden; }
+    #chargement .etape { margin-top: 0.8em; min-height: 1.6em; }
+    #chargement .detail { color: #6a6a6a; min-height: 3.2em; }
+    #chargement .alerte { color: #ecbf29; }
+    #chargement .erreur { color: #ff5a4a; white-space: pre-wrap; }
+    #chargement .curseur { animation: clignote 1s steps(1) infinite; }
+    @keyframes clignote { 50% { opacity: 0; } }
+  </style>
 </head>
 <body>
+  <div id="chargement" role="status" aria-live="polite">
+    <div class="boite">
+      <div class="titre">young gods ~ % <b>démarrage de l'archive</b> <span class="curseur">█</span></div>
+      <div class="barre" id="chargement-barre"></div>
+      <div class="etape" id="chargement-etape">Connexion au serveur…</div>
+      <div class="detail" id="chargement-detail"></div>
+    </div>
+  </div>
   <div id="root"></div>
+
+  <script>
+    (function () {
+      var root = document.getElementById("chargement");
+      var barre = document.getElementById("chargement-barre");
+      var etape = document.getElementById("chargement-etape");
+      var detail = document.getElementById("chargement-detail");
+      var debut = Date.now();
+      var progression = 0;   // 0 → 100
+      var phase = "disque";  // "disque" | "programme" | "interface" | "fini" | "erreur"
+      var alerte = "";       // message gardé affiché (disque débranché…)
+
+      function largeur() {
+        // nombre de cases de la barre selon la largeur de la boîte
+        var w = root.querySelector(".boite").clientWidth;
+        return Math.max(20, Math.floor(w / 9.6) - 8);
+      }
+      function dessiner() {
+        var n = largeur();
+        var plein = Math.round((progression / 100) * n);
+        barre.textContent = "[" + "#".repeat(plein) + ".".repeat(n - plein) + "] " +
+          String(Math.floor(progression)).padStart(3) + " %";
+      }
+      function secondes() {
+        return Math.round((Date.now() - debut) / 1000) + " s";
+      }
+      function nombre(n) {
+        return n.toLocaleString("fr-FR");
+      }
+      function ecrire(texte, sousTexte) {
+        etape.textContent = texte;
+        detail.innerHTML = "";
+        if (alerte) {
+          var a = document.createElement("div");
+          a.className = "alerte";
+          a.textContent = alerte;
+          detail.appendChild(a);
+        }
+        if (sousTexte) detail.appendChild(document.createTextNode(sousTexte));
+      }
+      function avancer(cible) {
+        if (cible > progression) progression = cible;
+        dessiner();
+      }
+
+      // 1. Lecture du disque par le serveur (en local seulement).
+      function suivreDisque() {
+        if (phase !== "disque") return;
+        fetch("/__chargement", { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+          .then(function (s) {
+            if (phase !== "disque") return;
+            if (!s.disk) alerte = "⚠ Disque TYG-eikon introuvable : le site démarre sans images ni sons. Branche-le puis relance npm run dev.";
+            if (s.running) {
+              var part = s.total ? s.done / s.total : 0;
+              avancer(5 + 60 * part);
+              ecrire(
+                "Lecture de l'archive sur le disque TYG-eikon" + (s.current ? " — année " + s.current : "") +
+                  (s.total ? " (" + s.done + "/" + s.total + ")" : "") + "…",
+                nombre(s.files) + " photos et vidéos trouvées · " + secondes() +
+                  "\nLe serveur parcourt tous les dossiers et vérifie chaque fichier. C'est l'étape la plus longue."
+              );
+              setTimeout(suivreDisque, 250);
+            } else {
+              avancer(65);
+              if (s.disk) ecrire("Archive lue : " + nombre(s.files) + " photos et vidéos.", "");
+              programme();
+            }
+          })
+          .catch(function () {
+            // Pas de serveur de développement (site en ligne, dist/) : pas de lecture de disque.
+            programme();
+          });
+      }
+
+      // 2. Le navigateur télécharge les fichiers du programme : on compte ceux qui arrivent.
+      var fichiers = 0;
+      function programme() {
+        if (phase !== "disque") return;
+        phase = "programme";
+        avancer(65);
+        var tick = setInterval(function () {
+          if (phase !== "programme") return clearInterval(tick);
+          // la barre s'approche de 90 % sans l'atteindre tant que le programme n'est pas prêt
+          avancer(progression + (90 - progression) * 0.08);
+          ecrire(
+            "Chargement du programme…",
+            nombre(fichiers) + " fichiers reçus · " + secondes() +
+              "\nInterface, sampler, effets. Au premier lancement, Vite prépare aussi ses fichiers, c'est un peu plus long."
+          );
+        }, 200);
+      }
+      try {
+        new PerformanceObserver(function (liste) { fichiers += liste.getEntries().length; })
+          .observe({ type: "resource", buffered: true });
+      } catch (e) {}
+
+      // Appelé par le programme (main.jsx, App.jsx).
+      window.chargement = {
+        etape: function (texte, pourcent, sousTexte) {
+          if (phase === "erreur" || phase === "fini") return;
+          phase = "interface";
+          avancer(pourcent || 92);
+          ecrire(texte, sousTexte || "");
+        },
+        fini: function () {
+          if (phase === "erreur" || phase === "fini") return;
+          phase = "fini";
+          avancer(100);
+          ecrire("Prêt.", "");
+          setTimeout(function () {
+            root.classList.add("fini");
+            setTimeout(function () { root.remove(); }, 600);
+          }, alerte ? 2500 : 250); // on laisse le temps de lire l'alerte
+        },
+      };
+
+      // Une erreur pendant le démarrage : on l'écrit au lieu de rester bloqué.
+      function erreur(message) {
+        if (phase === "fini") return;
+        phase = "erreur";
+        etape.innerHTML = "";
+        var e = document.createElement("div");
+        e.className = "erreur";
+        e.textContent = "✗ Le site n'a pas pu démarrer :\n" + message +
+          "\n\nRegarde le terminal où tourne npm run dev, corrige, puis recharge la page.";
+        etape.appendChild(e);
+        detail.textContent = "";
+      }
+      window.addEventListener("error", function (ev) {
+        var t = ev.target;
+        if (t && t.tagName && t.tagName !== "SCRIPT") return; // image ou vidéo abîmée : pas grave
+        erreur(ev.message || (t && t.src ? "fichier introuvable : " + t.src : "erreur inconnue"));
+      }, true);
+      window.addEventListener("unhandledrejection", function (ev) {
+        if (phase !== "fini") erreur(String(ev.reason && ev.reason.message || ev.reason));
+      });
+      window.addEventListener("resize", dessiner);
+
+      avancer(3);
+      suivreDisque();
+    })();
+  </script>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
  * ------------------------------------------------------------
  * Rôle : quand on appuie sur une touche, joue un extrait des Young Gods
  *        (un extrait différent par touche ET par année).
- *   synthNoteOn(note, force) → démarre l'extrait de cette touche (note MIDI ; force 0 → 1)
+ *   synthNoteOn(note)        → démarre l'extrait de cette touche (note MIDI ; tous au même volume)
  *   synthNoteOff(note)       → relâche : l'extrait s'éteint en fondu
  *   setSynthVolume(v)        → volume (panneau Ctrl : volume général × son du sampler)
  *   setSamplerYear(nom)      → choisit la série d'extraits de l'année affichée
@@ -39,6 +39,14 @@ const KEYBOARD_NOTE = 60;  // note de la touche "a" du clavier d'ordinateur
 const KEYBOARD_KEYS = 17;  // touches a … ; (préchargées en premier à chaque changement d'année)
 const CACHE_MAX = 100;     // nombre d'extraits décodés gardés en mémoire (~3,5 Mo chacun) :
                            // les 76 de l'année affichée + quelques-uns de l'année d'avant
+
+// Même volume pour tous les sons : chaque extrait est remis au même niveau sonore
+// moyen (TARGET_RMS) quand il est décodé, et le son des vidéos est réglé en continu
+// vers ce même niveau. Un limiteur en sortie évite que ça sature quand on superpose.
+const TARGET_RMS = 0.12;   // niveau moyen visé (≈ -18 dB)
+const GAIN_MIN = 0.05;     // un son très fort peut être baissé jusque-là
+const GAIN_MAX = 10;       // un son très faible peut être monté jusque-là
+const SILENCE = 0.003;     // en dessous : silence, pas pris en compte dans la mesure
 
 const CLIP_LENGTH = 10; // secondes jouées à partir du moment indiqué dans extraits/<année>.txt
 
@@ -90,12 +98,36 @@ function clipYearFor(name) {
   return null;
 }
 
+// Mesure le niveau moyen d'un extrait (en ignorant les silences) et le ramène à TARGET_RMS.
+function normalize(buffer) {
+  if (!buffer) return buffer;
+  const channels = [];
+  for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
+  const win = Math.max(1, Math.round(buffer.sampleRate * 0.05)); // fenêtres de 50 ms
+  let sum = 0;
+  let count = 0;
+  for (let at = 0; at < buffer.length; at += win) {
+    const end = Math.min(buffer.length, at + win);
+    let s = 0;
+    for (const data of channels) for (let i = at; i < end; i++) s += data[i] * data[i];
+    const n = (end - at) * channels.length;
+    if (Math.sqrt(s / n) < SILENCE) continue;
+    sum += s;
+    count += n;
+  }
+  if (!count) return buffer;
+  const rms = Math.sqrt(sum / count);
+  const gain = Math.max(GAIN_MIN, Math.min(GAIN_MAX, TARGET_RMS / rms));
+  for (const data of channels) for (let i = 0; i < data.length; i++) data[i] *= gain;
+  return buffer;
+}
+
 function loadClip(item) {
   let clip = buffers.get(item.id);
   if (clip) {
     buffers.delete(item.id); // remis en dernier = utilisé récemment
   } else {
-    clip = cutClip(getContext(), item.url, item.start, CLIP_LENGTH).catch((error) => {
+    clip = cutClip(getContext(), item.url, item.start, CLIP_LENGTH).then(normalize).catch((error) => {
       console.warn(`Son introuvable : ${decodeURIComponent(item.url)} à ${item.start} s`, error);
       buffers.delete(item.id); // réessayé la prochaine fois
       return null;
@@ -170,7 +202,8 @@ const DISTORT_WET_MAX = 0.5;  // part de son saturé au maximum
 const GLITCH_RATE = 9;        // nombre de bugs par seconde (environ) molette en haut
 const CRACKLE_VOLUME = 0.3;   // force des craquements
 const VIDEO_SKIP_CHANCE = 0.2; // part des bugs qui font sauter une vidéo en arrière
-const videos = new Map();     // <video> branchée en ce moment → { source, volume }
+const videos = new Map();     // <video> branchée en ce moment → { source, level, meter, volume }
+let levelTimer = 0;           // réglage automatique du volume des vidéos
 const routed = new WeakMap(); // toutes les <video> déjà branchées une fois (le branchement est définitif)
 
 function saturationCurve(drive) {
@@ -309,17 +342,24 @@ export function attachVideo(video) {
       let entry = routed.get(video);
       if (!entry) {
         const source = ac.createMediaElementSource(video);
+        // source → level (mise au même niveau) → volume (réglage Ctrl) ; meter mesure avant le réglage.
+        const level = ac.createGain();
+        const meter = ac.createAnalyser();
+        meter.fftSize = 2048;
         const volumeNode = ac.createGain();
         volumeNode.gain.value = video.volume;
         video.volume = 1;
-        source.connect(volumeNode);
+        source.connect(level);
+        level.connect(volumeNode);
+        source.connect(meter);
         // Le son ne sort que si l'audio est réveillé : on le réveille au lancement de la vidéo.
         video.addEventListener("play", () => ac.state === "suspended" && ac.resume());
-        entry = { source, volume: volumeNode };
+        entry = { source, level, meter, data: new Float32Array(meter.fftSize), volume: volumeNode };
         routed.set(video, entry);
       }
       entry.volume.connect(gate);
       videos.set(video, entry);
+      if (!levelTimer) levelTimer = setInterval(levelVideos, 100);
     } catch {
       // Web Audio indisponible : la vidéo garde son son normal (sans bugs)
     }
@@ -332,6 +372,30 @@ function detachVideo(video) {
   if (!entry) return;
   entry.volume.disconnect();
   videos.delete(video);
+  if (!videos.size) {
+    clearInterval(levelTimer);
+    levelTimer = 0;
+  }
+}
+
+// Toutes les 100 ms : mesure le niveau de chaque vidéo et règle doucement son gain
+// pour qu'elle sonne au même niveau que les extraits. Pendant les silences, on ne bouge pas
+// (sinon le souffle serait monté à fond).
+const LEVEL_SMOOTH = 2; // secondes pour s'ajuster
+function levelVideos() {
+  if (!ctx) return;
+  for (const [video, entry] of videos) {
+    if (video.paused || video.ended) continue;
+    entry.meter.getFloatTimeDomainData(entry.data);
+    let s = 0;
+    for (let i = 0; i < entry.data.length; i++) s += entry.data[i] * entry.data[i];
+    const rms = Math.sqrt(s / entry.data.length);
+    if (rms < SILENCE) continue;
+    // moyenne glissante du niveau, pour ne pas « pomper » à chaque coup de batterie
+    entry.rms = entry.rms ? entry.rms + (rms - entry.rms) * 0.1 : rms;
+    const target = Math.max(GAIN_MIN, Math.min(GAIN_MAX, TARGET_RMS / entry.rms));
+    entry.level.gain.setTargetAtTime(target, ctx.currentTime, LEVEL_SMOOTH / 3);
+  }
 }
 
 export function setVideoVolume(video, value) {
@@ -387,16 +451,24 @@ function getContext() {
     master.gain.value = VOLUME * volume;
     gate = ctx.createGain();
     master.connect(gate);
+    // Limiteur en sortie : évite la saturation quand plusieurs sons se superposent.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+    limiter.connect(ctx.destination);
     dry = ctx.createGain();
     gate.connect(dry);
-    dry.connect(ctx.destination);
+    dry.connect(limiter);
     shaper = ctx.createWaveShaper();
     shaper.oversample = "2x";
     wet = ctx.createGain();
     wet.gain.value = 0;
     gate.connect(shaper);
     shaper.connect(wet);
-    wet.connect(ctx.destination);
+    wet.connect(limiter);
     applyDistortion();
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -454,7 +526,7 @@ export function synthNoteOn(note, force = 0.8) {
     source.loop = LOOP;
     source.connect(amp);
     amp.gain.setValueAtTime(0, now);
-    amp.gain.linearRampToValueAtTime(0.4 + 0.6 * force, now + ATTACK);
+    amp.gain.linearRampToValueAtTime(1, now + ATTACK); // même volume quelle que soit la force de frappe
     source.onended = () => amp.disconnect();
     source.start(now);
     voice.source = source;
