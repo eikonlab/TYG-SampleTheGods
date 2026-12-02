@@ -146,6 +146,10 @@ export default function App() {
   const fxRef = useRef(fx); // copie lue par les boucles d'animation et les sons (sans attendre React)
   fxRef.current = fx;
   useEffect(() => saveSettings(fx), [fx]);
+  // Chaque fois que l'écran de veille apparaît (et à l'ouverture) : destruction remise à 0 %.
+  useEffect(() => {
+    if (sleepPhase === "asleep") setFx((current) => (current.destroy === 0 ? current : { ...current, destroy: 0 }));
+  }, [sleepPhase]);
   useEffect(() => setSynthVolume(fx.master * fx.synth), [fx.master, fx.synth]);
 
   // Ctrl seul (appuyé puis relâché sans autre touche) ouvre / ferme le panneau.
