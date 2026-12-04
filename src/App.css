@@ -21,6 +21,13 @@
   box-sizing: border-box;
 }
 
+
+*,
+*::before,
+*::after {
+  cursor: none !important;
+}
+
 html,
 body,
 #root {
