@@ -15,7 +15,7 @@
 15 | 2019/AUDIO/07.Every Them Bv2.wav | 1:28
 16 | 2019/AUDIO/2019.02.15 TYG@srf 3 schweizer musiktag.WAV | 6:25
 17 | 2019/AUDIO/2019.04.25 TYGLuganoL-R LV-1_Loop 25.04.19.wav | 13:50
-18 | 2019/AUDIO/2019.05.19 TYC In C Paradiso.WAV | 6:29
+18 | 2019/AUDIO/2019.05.19 TYC In C Paradiso (converti).wav | 6:29
 19 | 2019/AUDIO/2019.08.15_YoungGods_PalpFestival_JP _{EED3FEF0-030F-443A-9598-308BBE3A9E7A}.wav | 17:55
 20 | 2019/AUDIO/Entre En Matiere (instrumental) 131118.wav | 1:24
 21 | 2019/AUDIO/Every Them (instrumental) 131118.wav | 1:28
@@ -51,7 +51,7 @@
 51 | 2019/AUDIO/07.Every Them Bv2.wav | 6:02
 52 | 2019/AUDIO/2019.02.15 TYG@srf 3 schweizer musiktag.WAV | 26:17
 53 | 2019/AUDIO/2019.04.25 TYGLuganoL-R LV-1_Loop 25.04.19.wav | 56:35
-54 | 2019/AUDIO/2019.05.19 TYC In C Paradiso.WAV | 26:32
+54 | 2019/AUDIO/2019.05.19 TYC In C Paradiso (converti).wav | 26:32
 55 | 2019/AUDIO/2019.08.15_YoungGods_PalpFestival_JP _{EED3FEF0-030F-443A-9598-308BBE3A9E7A}.wav | 73:17
 56 | 2019/AUDIO/Entre En Matiere (instrumental) 131118.wav | 5:45
 57 | 2019/AUDIO/Every Them (instrumental) 131118.wav | 6:01

@@ -23,6 +23,8 @@ const CLIP = 10; // secondes jouées par passage (voir synth.js)
 
 
 // Durée en secondes d'un .wav (en-tête RIFF) ou d'un .flac (bloc STREAMINFO). null si illisible.
+// Un .wav compressé (MP2, ADPCM…) compte comme illisible : le site ne sait découper que
+// les .wav non compressés (entiers 16/24/32 bits ou nombres à virgule 32/64 bits).
 function duration(file) {
   try {
     const fd = fs.openSync(file, "r");
@@ -38,7 +40,12 @@ function duration(file) {
       while (at + 8 <= data.length) {
         const id = data.toString("latin1", at, at + 4);
         const chunk = data.readUInt32LE(at + 4);
-        if (id === "fmt ") bytesPerSecond = data.readUInt32LE(at + 16);
+        if (id === "fmt ") {
+          let format = data.readUInt16LE(at + 8);
+          if (format === 0xfffe && chunk >= 26) format = data.readUInt16LE(at + 32); // « extensible »
+          if (format !== 1 && format !== 3) return null;
+          bytesPerSecond = data.readUInt32LE(at + 16);
+        }
         if (id === "data" && bytesPerSecond) return Math.min(chunk, size - at - 8) / bytesPerSecond;
         at += 8 + chunk + (chunk & 1);
       }
