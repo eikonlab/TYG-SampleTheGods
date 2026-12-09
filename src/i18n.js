@@ -12,7 +12,7 @@ import { createContext, useContext } from "react";
  * Pour corriger une traduction : modifier STRINGS ci-dessous.
  */
 
-export const LANGS = ["fr", "de", "en"];
+export const LANGS = ["fr", "de", "en", "it"];
 export const LANG_MODES = ["random", "loop", "fixed"];
 export const DEFAULT_LANG = "fr";
 
@@ -61,6 +61,21 @@ const STRINGS = {
     midiNone: "MIDI: no keyboard - computer keyboard active",
     midiConnected: "MIDI: {names}",
     sleepHint: "play a note to start",
+  },
+  it: {
+    media: "media",
+    medias: "media",
+    photos: "foto",
+    videos: "video",
+    noMedia: "nessun media",
+    noMediaOnKey: "-- nessun media su questo tasto",
+    keysRange: "tasti > media {from}-{to}",
+    midiSearching: "MIDI: ricerca...",
+    midiUnavailable: "MIDI non disponibile - tastiera attiva",
+    midiRefused: "MIDI rifiutato - tastiera attiva",
+    midiNone: "MIDI: nessuna tastiera - tastiera attiva",
+    midiConnected: "MIDI: {names}",
+    sleepHint: "suona una nota per iniziare",
   },
 };
 
