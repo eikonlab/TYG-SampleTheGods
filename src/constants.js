@@ -21,7 +21,7 @@ export const FIRST_MIDI_NOTE = 36;    // note MIDI de la touche la plus grave (3
 
 // Écran de démarrage / veille (SleepScreen.jsx) : un terminal au repos avec ce texte.
 export const SLEEP_PROMPT = "young gods ~ %";
-export const SLEEP_AFTER_MS = 2 * 10 * 1000; // retour à l'écran de veille après 20 secondes sans activité
+export const SLEEP_AFTER_MS = 5 * 60 * 1000; // retour à l'écran de veille après 5 minutes sans activité
 
 // Scène (flux façon terminal)
 export const LOG_MAX = 80;            // nombre d'entrées gardées dans le flux (les plus anciennes sortent par le haut)
