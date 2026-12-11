@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { KEYBOARD_BASE_NOTE, KEY_NAMES, NOTE_NAMES } from "../constants.js";
 import { getSamplerStatus } from "../audio/synth.js";
+import { useT } from "../i18n.js";
+import { toAscii } from "./format.js";
 
 /*
  * SamplerHud.jsx — CE QUE JOUE LE SAMPLER (toujours visible, en bas à droite)
@@ -35,10 +37,10 @@ function bar(fraction, width) {
   return "#".repeat(full) + ".".repeat(width - full);
 }
 
-function line(voice, isMidi) {
+function line(voice, isMidi, t) {
   const head = `${keyLetter(voice.note, isMidi).padEnd(2)}${noteName(voice.note).padEnd(4)} #${String(voice.clip).padStart(2, "0")} ${voice.year}`;
-  if (voice.status === "loading") return `${head}  chargement...`;
-  if (voice.status === "error") return `${head}  introuvable`;
+  if (voice.status === "loading") return `${head}  ${toAscii(t("samplerLoading"))}`;
+  if (voice.status === "error") return `${head}  ${toAscii(t("samplerError"))}`;
   const time = `${(voice.elapsed % voice.duration).toFixed(1)}/${voice.duration.toFixed(1)}s`;
   const loops = voice.loops > 0 ? `  x${voice.loops + 1}` : "";
   const tail = voice.status === "release" ? "  ~" : "";
@@ -46,19 +48,27 @@ function line(voice, isMidi) {
 }
 
 export default function SamplerHud({ targetRef, isMidi, low }) {
+  const t = useT();
   const textRef = useRef(null);
   const isMidiRef = useRef(isMidi);
+  const tRef = useRef(t);
   isMidiRef.current = isMidi;
+  tRef.current = t;
 
   useEffect(() => {
     let frame = 0;
     let level = 0;
     let lastText = "";
     let lastBox = null;
+    let lastBlocked = false;
     let lit = new Map(); // note → élément de touche allumé à l'image précédente
 
     function loop() {
       const status = getSamplerStatus();
+      if (status.blocked && !lastBlocked) {
+        console.warn("Audio bloque : lance avec npm run dev ou interagis une fois avec la page.");
+      }
+      lastBlocked = status.blocked;
 
       // 1. Halo : niveau lissé posé sur <main>.
       level += (status.level - level) * (status.level > level ? SMOOTH_UP : SMOOTH_DOWN);
@@ -97,11 +107,11 @@ export default function SamplerHud({ targetRef, isMidi, low }) {
       }
       if (textRef.current) {
         const head = status.blocked
-          ? "sampler  SON BLOQUE : clique une fois (ou lance avec npm run dev)"
-          : `sampler [${bar(level, METER)}]`;
+          ? toAscii(tRef.current("samplerBlocked"))
+          : `SAMPLE THE GODS [${bar(level, METER)}]`;
         const body = status.voices.length
-          ? status.voices.map((voice) => line(voice, isMidiRef.current)).join("\n")
-          : "silence";
+          ? status.voices.map((voice) => line(voice, isMidiRef.current, tRef.current)).join("\n")
+          : toAscii(tRef.current("samplerIdle"));
         textRef.current.classList.toggle("is-idle", status.voices.length === 0);
         const text = `${head}\n${body}`;
         if (text !== lastText) {
@@ -121,5 +131,5 @@ export default function SamplerHud({ targetRef, isMidi, low }) {
     };
   }, [targetRef]);
 
-  return <aside className={`sampler-hud${low ? " is-low" : ""}`} aria-label="Sampler" ref={textRef} />;
+  return <aside className={`sampler-hud${low ? " is-low" : ""}`} aria-label={t("audioHud")} ref={textRef} />;
 }

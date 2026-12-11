@@ -1,6 +1,6 @@
 import { EFFECTS, EFFECT_MAX, SOUNDS, SOUND_MAX } from "../state/fxSettings.js";
 import { toAscii } from "./format.js";
-import { LANG_MODES } from "../i18n.js";
+import { LANG_MODES, useT } from "../i18n.js";
 
 /*
  * FxPanel.jsx — PANNEAU DE RÉGLAGES (touche Ctrl)
@@ -31,13 +31,14 @@ function Slider({ id, label, value, max, onChange }) {
   );
 }
 
-const LANG_MODE_LABELS = { random: "aleatoire", loop: "boucle", fixed: "fixe (fr)" };
-
 export default function FxPanel({ settings, crt, perf, langMode, onChange, onReset, onToggleCrt, onTogglePerf, onLangMode, onClose }) {
+  const t = useT();
+  const labels = { random: t("random"), loop: t("loop"), fixed: t("fixed") };
+
   return (
     <aside
       className="fx-panel"
-      aria-label="Réglages des effets et du son"
+      aria-label={t("settingsAria")}
       // Empêche les touches (flèches, lettres) d'agir sur le piano pendant qu'on règle.
       onKeyDown={(event) => {
         if (event.key !== "Control") event.stopPropagation();
@@ -47,37 +48,37 @@ export default function FxPanel({ settings, crt, perf, langMode, onChange, onRes
     >
       <header className="fx-head">
         <span>
-          <span className="accent">^</span> reglages
+          <span className="accent">^</span> {t("settings")}
         </span>
-        <button type="button" className="fx-close" onClick={onClose} aria-label="Fermer">
+        <button type="button" className="fx-close" onClick={onClose} aria-label={t("close")}>
           x
         </button>
       </header>
 
       <section className="fx-section">
         <div className="fx-title">
-          <span>effets</span>
+          <span>{t("effects")}</span>
           <button type="button" className={`fx-toggle${crt ? " is-on" : ""}`} onClick={onToggleCrt}>
-            [{crt ? "x" : " "}] cathodique
+            [{crt ? "x" : " "}] {t("cathode")}
           </button>
         </div>
         {EFFECTS.map(({ id, label }) => (
-          <Slider key={id} id={id} label={label} value={settings[id]} max={EFFECT_MAX} onChange={onChange} />
+          <Slider key={id} id={id} label={t(label)} value={settings[id]} max={EFFECT_MAX} onChange={onChange} />
         ))}
       </section>
 
       <section className="fx-section">
         <div className="fx-title">
-          <span>son</span>
+          <span>{t("sound")}</span>
         </div>
         {SOUNDS.map(({ id, label }) => (
-          <Slider key={id} id={id} label={label} value={settings[id]} max={SOUND_MAX} onChange={onChange} />
+          <Slider key={id} id={id} label={t(label)} value={settings[id]} max={SOUND_MAX} onChange={onChange} />
         ))}
       </section>
 
       <section className="fx-section">
         <div className="fx-title">
-          <span>langue</span>
+          <span>{t("language")}</span>
           <span>
             {LANG_MODES.map((mode) => (
               <button
@@ -87,28 +88,28 @@ export default function FxPanel({ settings, crt, perf, langMode, onChange, onRes
                 onClick={() => onLangMode(mode)}
                 style={{ marginLeft: 10 }}
               >
-                ({langMode === mode ? "x" : " "}) {LANG_MODE_LABELS[mode]}
+                ({langMode === mode ? "x" : " "}) {labels[mode]}
               </button>
             ))}
           </span>
         </div>
-        <div className="dim">change a chaque touche : fr / de / en</div>
+        <div className="dim">{t("languageHint")}</div>
       </section>
 
       <section className="fx-section">
         <div className="fx-title">
-          <span>infos</span>
+          <span>{t("info")}</span>
           <button type="button" className={`fx-toggle${perf ? " is-on" : ""}`} onClick={onTogglePerf}>
-            [{perf ? "x" : " "}] infos perf (fps)
+            [{perf ? "x" : " "}] {t("performance")}
           </button>
         </div>
       </section>
 
       <footer className="fx-foot">
         <button type="button" className="fx-reset" onClick={onReset}>
-          reinitialiser
+          {t("reset")}
         </button>
-        <span className="dim">ctrl : fermer - double-clic : 100%</span>
+        <span className="dim">{t("settingsHint")}</span>
       </footer>
     </aside>
   );

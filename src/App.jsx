@@ -4,7 +4,7 @@ import FxPanel from "./components/FxPanel.jsx";
 import KeyStrip, { noteForKey } from "./components/KeyStrip.jsx";
 import PerfHud from "./components/PerfHud.jsx";
 import SamplerHud from "./components/SamplerHud.jsx";
-import { KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS } from "./constants.js";
+import { KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS, SLEEP_PROMPTS } from "./constants.js";
 import Stage from "./components/Stage.jsx";
 import Timeline from "./components/Timeline.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -13,7 +13,7 @@ import { preloadItems } from "./data/preload.js";
 import { LangContext } from "./i18n.js";
 import { useKeyboard } from "./hooks/useKeyboard.js";
 import { useMidi } from "./hooks/useMidi.js";
-import { setSamplerYear, setSynthVolume, synthNoteOff, synthNoteOn } from "./audio/synth.js";
+import { setSamplerYear, setSynthVolume, synthAllNotesOff, synthNoteOff, synthNoteOn } from "./audio/synth.js";
 import { useWheelRepeat } from "./hooks/useWheelRepeat.js";
 import { archivesReducer, createInitialState, itemForKey } from "./state/archivesReducer.js";
 import { defaultSettings, effectCssVars, loadSettings, saveSettings } from "./state/fxSettings.js";
@@ -86,6 +86,7 @@ export default function App() {
   const [sleepPhase, setSleepPhase] = useState("asleep"); // "awake" | "typing" | "wiping" | "asleep"
   const [typed, setTyped] = useState(""); // lettres de « clear » déjà tapées
   const [sleepSince, setSleepSince] = useState(() => new Date());
+  const [sleepPrompt, setSleepPrompt] = useState(() => SLEEP_PROMPTS[0]);
   const sleepTimers = useRef([]);
   const phaseRef = useRef("asleep");
   phaseRef.current = sleepPhase;
@@ -99,6 +100,10 @@ export default function App() {
       sleepTimers.current.push(setTimeout(fn, ms));
     }
     function goToSleep() {
+      setSleepPrompt((current) => {
+        const alternatives = SLEEP_PROMPTS.filter((prompt) => prompt !== current);
+        return alternatives[Math.floor(Math.random() * alternatives.length)];
+      });
       setTyped("");
       setSleepPhase("typing");
       for (let i = 1; i <= CLEAR.length; i++) later(i * TYPE_MS, () => setTyped(CLEAR.slice(0, i)));
@@ -108,6 +113,7 @@ export default function App() {
         clearGlitch.current(); // bug d'écran + bruit + tremblement
       });
       later(wipeAt + WIPE_MS, () => {
+        synthAllNotesOff();
         dispatch({ type: "clearLog" });
         setSleepSince(new Date());
         setSleepPhase("asleep");
@@ -129,9 +135,13 @@ export default function App() {
     return { wake, keepAwake };
   });
   useEffect(() => {
-    window.addEventListener("keydown", keepAwake, true);
+    function handleKeyDown(event) {
+      if (!event.repeat) keepAwake();
+    }
+
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
-      window.removeEventListener("keydown", keepAwake, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
       sleepTimers.current.forEach(clearTimeout);
     };
   }, [keepAwake]);
@@ -525,6 +535,7 @@ export default function App() {
           started={state.started}
           sleepPhase={sleepPhase}
           sleepSince={sleepSince}
+          sleepPrompt={sleepPrompt}
           typed={typed}
           videoVolume={Math.min(1, fx.master * fx.videos)}
           onMediaFailed={(item) => dispatch({ type: "mediaFailed", item })}

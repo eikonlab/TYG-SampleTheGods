@@ -4,7 +4,6 @@ import { mediaCount, mediaDate, toAscii } from "./format.js";
 import PromptIcon from "./PromptIcon.jsx";
 import { LangContext, useT } from "../i18n.js";
 import SleepScreen from "./SleepScreen.jsx";
-import { SLEEP_PROMPT } from "../constants.js";
 
 /*
  * Stage.jsx — LA SCÈNE (un terminal)
@@ -193,7 +192,7 @@ function TextEntry({ entry, isLast }) {
 // Veille (voir App.jsx) : sleepPhase = "awake" | "typing" | "wiping" | "asleep"
 //   typing / wiping → « young gods ~ % clear » en bas ; wiping → le flux s'efface vers le haut
 //   asleep          → « Last login… » + « young gods ~ % █ » (sleepSince = date de la veille)
-export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", sleepSince, typed = "" }) {
+export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", sleepSince, sleepPrompt, typed = "" }) {
   const t = useT();
   const lastMedia = [...log].reverse().find((entry) => entry.type === "media");
 
@@ -219,10 +218,10 @@ export default function Stage({ year, log, started, videoVolume = 1, onMediaFail
         {/* Au démarrage / en veille : « Last login… » + « young gods ~ % █ ».
             Sinon : curseur rectangulaire seul qui clignote. */}
         {sleepPhase === "asleep" ? (
-          <SleepScreen since={sleepSince} />
+          <SleepScreen since={sleepSince} prompt={sleepPrompt} />
         ) : sleepPhase === "typing" || sleepPhase === "wiping" ? (
           <div className="term-line">
-            {SLEEP_PROMPT} {typed}
+            {sleepPrompt} {typed}
             <span className="term-cursor" aria-hidden="true" />
           </div>
         ) : (

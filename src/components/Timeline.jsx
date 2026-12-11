@@ -1,5 +1,6 @@
 import { YEARS } from "../data/years.js";
 import { toAscii } from "./format.js";
+import { useT } from "../i18n.js";
 
 /*
  * Timeline.jsx — LA FRISE DES ANNÉES (colonne de droite)
@@ -9,13 +10,15 @@ import { toAscii } from "./format.js";
  * qui glisse vers le haut ou le bas (le repère, lui, ne bouge pas).
  */
 export default function Timeline({ selectedYear, wheelValue, onSelect, onStep }) {
+  const t = useT();
+
   return (
-    <nav className="timeline" aria-label="Années">
+    <nav className="timeline" aria-label={t("timeline")}>
       <button
         type="button"
         className={`timeline-arrow${wheelValue > 0.15 ? " accent" : ""}`}
         onClick={() => onStep(-1)}
-        aria-label="Année précédente"
+        aria-label={t("previousYear")}
       >
       
       </button>
@@ -47,7 +50,7 @@ export default function Timeline({ selectedYear, wheelValue, onSelect, onStep })
         type="button"
         className={`timeline-arrow${wheelValue < -0.15 ? " accent" : ""}`}
         onClick={() => onStep(1)}
-        aria-label="Année suivante"
+        aria-label={t("nextYear")}
       >
 
       </button>

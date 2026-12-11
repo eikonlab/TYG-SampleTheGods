@@ -238,6 +238,10 @@ export function synthNoteOff(note) {
   voice.source.stop(now + RELEASE + 0.05);
 }
 
+export function synthAllNotesOff() {
+  for (const note of [...voices.keys()]) synthNoteOff(note);
+}
+
 // Pour l'affichage (SamplerHud.jsx), appelé à chaque image :
 //   level  = niveau sonore du sampler (0 → 1 environ)
 //   voices = extraits en cours : { note, clip, year, status, progress (0 → 1), elapsed, duration, fade (1 → 0) }

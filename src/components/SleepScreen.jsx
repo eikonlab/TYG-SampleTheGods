@@ -1,4 +1,4 @@
-import { SLEEP_PROMPT } from "../constants.js";
+import { useT } from "../i18n.js";
 
 /*
  * SleepScreen.jsx — INVITE DE DÉMARRAGE ET DE VEILLE (en bas du terminal)
@@ -22,12 +22,14 @@ function loginDate(date) {
   return `${DAYS[date.getDay()]} ${MONTHS[date.getMonth()]} ${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
 }
 
-export default function SleepScreen({ since }) {
+export default function SleepScreen({ since, prompt }) {
+  const t = useT();
+
   return (
     <>
-      <div className="term-line dim">Last login: {loginDate(since)} on console</div>
+      <div className="term-line dim">{t("sleepLogin", { date: loginDate(since) })}</div>
       <div className="term-line">
-        {SLEEP_PROMPT} <span className="term-cursor" aria-hidden="true" />
+        {prompt} <span className="term-cursor" aria-hidden="true" />
       </div>
     </>
   );

@@ -23,6 +23,7 @@ export function useMidi(dispatch, isVideoKey = () => false, onActivity = () => {
 
     let cancelled = false;
     let midiAccess = null;
+    let lastPitchBend = null;
 
     // La note 36 (do2) correspond à la première touche.
     // Un message MIDI = 3 octets : [type + canal, donnée 1, donnée 2]
@@ -32,11 +33,6 @@ export function useMidi(dispatch, isVideoKey = () => false, onActivity = () => {
     //          convertie ici en nombre de -1 à +1.
     function handleMessage(event) {
       const [status, data1, data2] = event.data;
-      // Tout message MIDI joué (note, relâchement, pitch bend, potards, pédale…) compte
-      // comme une interaction : empêche la mise en veille. Les messages système
-      // (0xF0 et plus : horloge, active sensing) sont envoyés en continu par certains
-      // claviers sans qu'on touche à rien, on les ignore.
-      if (status < 0xf0) onActivity();
       const type = status & 0xf0;
       const key = data1 - FIRST_MIDI_NOTE;
 
@@ -44,10 +40,16 @@ export function useMidi(dispatch, isVideoKey = () => false, onActivity = () => {
         if (!isVideoKey(key)) synthNoteOn(data1, data2 / 127);
         dispatch({ type: "noteOn", key, time: performance.now() });
       } else if (type === 0x80 || (type === 0x90 && data2 === 0)) {
+        onActivity();
         synthNoteOff(data1);
         dispatch({ type: "noteOff", key, time: performance.now() });
       } else if (type === 0xe0) {
-        dispatch({ type: "setWheel", value: (((data2 << 7) | data1) - 8192) / 8192 });
+        const bend = (data2 << 7) | data1;
+        dispatch({ type: "setWheel", value: (bend - 8192) / 8192 });
+        // Certains claviers répètent le même pitch-bend au repos. Ce n'est pas une
+        // nouvelle interaction et ne doit donc pas relancer le délai de veille.
+        if (bend !== lastPitchBend) onActivity();
+        lastPitchBend = bend;
       }
     }
 

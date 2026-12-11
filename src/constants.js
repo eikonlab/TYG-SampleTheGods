@@ -19,8 +19,8 @@ export const KEY_OFFSET_STEP = 12;    // z/x décale les touches de 12 médias
 export const KEYBOARD_BASE_NOTE = 60; // note MIDI de la touche "a" du clavier d'ordinateur (60 = do4)
 export const FIRST_MIDI_NOTE = 36;    // note MIDI de la touche la plus grave (36 = do2 ; 28 = mi1 pour beaucoup de claviers 76 touches)
 
-// Écran de démarrage / veille (SleepScreen.jsx) : un terminal au repos avec ce texte.
-export const SLEEP_PROMPT = "young gods ~ %";
+// Écran de démarrage / veille (SleepScreen.jsx) : un terminal au repos avec une invite variable.
+export const SLEEP_PROMPTS = ["young-gods@super-ready ~ %", "young-gods@fragmente ~ %"];
 export const SLEEP_AFTER_MS = 2 * 10 * 1000; // retour à l'écran de veille après 20 secondes sans activité
 
 // Scène (flux façon terminal)

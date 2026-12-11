@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { toAscii } from "./format.js";
+import { useT } from "../i18n.js";
 
 /*
  * PerfHud.jsx — INFOS PERFORMANCES (case « infos perf » du panneau Ctrl)
@@ -25,6 +27,7 @@ function fpsClass(fps) {
 }
 
 export default function PerfHud() {
+  const t = useT();
   const [info, setInfo] = useState(null);
 
   useEffect(() => {
@@ -78,23 +81,23 @@ export default function PerfHud() {
   if (!info) return null;
 
   return (
-    <aside className="perf-hud" aria-label="Performances">
+    <aside className="perf-hud" aria-label={t("performance")}>
       <div>
         fps <span className={fpsClass(info.fps)}>{info.fps.toFixed(0).padStart(3)}</span>
         <span className="perf-graph">{info.graph}</span>
       </div>
       <div>
-        image {info.avg.toFixed(1)} ms / max {info.worst.toFixed(0)} ms
+        {toAscii(t("perfFrame", { avg: info.avg.toFixed(1), worst: info.worst.toFixed(0) }))}
       </div>
-      <div>saccades {info.slow}</div>
+      <div>{toAscii(t("perfSlow", { count: info.slow }))}</div>
       <div>
-        memoire{" "}
-        {info.memory === null ? <span className="dim">n/d</span> : `${info.memory.toFixed(0)} / ${info.memoryMax.toFixed(0)} Mo`}
+        {toAscii(t("perfMemory"))}{" "}
+        {info.memory === null ? <span className="dim">{t("perfUnavailable")}</span> : `${info.memory.toFixed(0)} / ${info.memoryMax.toFixed(0)} Mo`}
       </div>
       <div>
-        medias {info.images} img - {info.videos} video ({info.playing} en lecture)
+        {toAscii(t("perfMedia", { images: info.images, videos: info.videos, playing: info.playing }))}
       </div>
-      <div className="dim">ecran {info.screen}</div>
+      <div className="dim">{toAscii(t("perfScreen", { screen: info.screen }))}</div>
     </aside>
   );
 }

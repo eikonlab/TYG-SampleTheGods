@@ -8,27 +8,27 @@
  */
 
 export const EFFECTS = [
-  { id: "scanlines", label: "lignes de balayage" },
-  { id: "mask", label: "masque RGB" },
-  { id: "roll", label: "bande lumineuse" },
-  { id: "rollSpeed", label: "vitesse bande lumineuse" },
-  { id: "rollRate", label: "frequence bande lumineuse" },
-  { id: "vignette", label: "vignettage" },
-  { id: "glow", label: "lueur du texte" },
-  { id: "aberration", label: "decalage rouge/bleu" },
-  { id: "image", label: "contraste des images" },
-  { id: "flicker", label: "scintillement" },
-  { id: "jitter", label: "tremblement" },
-  { id: "distort", label: "lignes de distorsion" },
-  { id: "glitch", label: "bug changement d'annee" },
+  { id: "scanlines", label: "effectScanlines" },
+  { id: "mask", label: "effectMask" },
+  { id: "roll", label: "effectRoll" },
+  { id: "rollSpeed", label: "effectRollSpeed" },
+  { id: "rollRate", label: "effectRollRate" },
+  { id: "vignette", label: "effectVignette" },
+  { id: "glow", label: "effectGlow" },
+  { id: "aberration", label: "effectAberration" },
+  { id: "image", label: "effectImage" },
+  { id: "flicker", label: "effectFlicker" },
+  { id: "jitter", label: "effectJitter" },
+  { id: "distort", label: "effectDistort" },
+  { id: "glitch", label: "effectGlitch" },
 ];
 export const EFFECT_MAX = 2; // 200 %
 
 export const SOUNDS = [
-  { id: "master", label: "volume general" },
-  { id: "videos", label: "son des videos" },
-  { id: "yearGlitch", label: "bruit changement d'annee" },
-  { id: "synth", label: "son du sampler" },
+  { id: "master", label: "soundMaster" },
+  { id: "videos", label: "soundVideos" },
+  { id: "yearGlitch", label: "soundYearGlitch" },
+  { id: "synth", label: "soundSampler" },
 ];
 export const SOUND_MAX = 1; // 100 %
 
