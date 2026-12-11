@@ -290,7 +290,12 @@ export default defineConfig(({ command }) => {
     plugins: [react(), archiveFiles(), ...(standaloneBuild ? [copyMedia()] : [])],
     // Photos, vidéos et sons sont servis depuis leur vrai emplacement,
     // sur le disque externe : Vite doit avoir le droit d'y lire.
-    server: { fs: { allow: [PROJECT_DIR, DISK_MEDIA] } },
+    server: {
+      host: "127.0.0.1",
+      port: 5173,
+      strictPort: true,
+      fs: { allow: [PROJECT_DIR, DISK_MEDIA] },
+    },
     ...(standaloneBuild && {
       base: "./", // chemins relatifs : dist/ marche à la racine d'un site ou dans un sous-dossier
       define: {

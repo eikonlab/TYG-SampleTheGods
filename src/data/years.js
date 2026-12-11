@@ -150,15 +150,14 @@ function createYears() {
   // Les années sans aucun fichier entre la première et la dernière sont ajoutées
   // (vides) pour que la frise du temps soit continue : 1985, 1986, 1987… jusqu'à LAST_YEAR.
   const numeric = yearNames.filter((name) => name !== UNDATED).map(Number);
-  if (numeric.length > 0) {
-    for (let year = Math.min(...numeric); year <= Math.max(LAST_YEAR, ...numeric); year++) {
-      if (!groups.has(String(year))) {
-        groups.set(String(year), []);
-        yearNames.push(String(year));
-      }
+  const firstYear = numeric.length > 0 ? Math.min(...numeric) : LAST_YEAR;
+  for (let year = firstYear; year <= Math.max(LAST_YEAR, ...numeric); year++) {
+    if (!groups.has(String(year))) {
+      groups.set(String(year), []);
+      yearNames.push(String(year));
     }
-    yearNames.sort((a, b) => (a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)));
   }
+  yearNames.sort((a, b) => (a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)));
 
   // Dans une année, l'ordre est celui des dossiers ("01 janvier", "02 fevrier"…).
   return yearNames.map((yearName) => ({

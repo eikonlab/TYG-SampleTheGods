@@ -29,6 +29,7 @@ import { DEFAULT_LANG, LANG_MODES, nextLang } from "../i18n.js";
 // Le média joué par une touche : on refait le tour si la touche dépasse
 // le nombre de médias (marche aussi pour les touches graves d'un clavier MIDI).
 export function itemForKey(year, key, keyOffset) {
+  if (!year) return undefined;
   const count = year.items.length;
   if (count === 0) return undefined;
   return year.items[(((key + keyOffset) % count) + count) % count];
@@ -47,7 +48,7 @@ function lastYearWithMedia() {
   for (let i = YEARS.length - 1; i >= 0; i--) {
     if (YEARS[i].items.length > 0) return i;
   }
-  return YEARS.length - 1;
+  return Math.max(0, YEARS.length - 1);
 }
 
 // Ajoute une entrée au journal ; les plus anciennes sortent par le haut.
