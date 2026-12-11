@@ -14,6 +14,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./App.css";
 
+// Écran de chargement (index.html) : le programme est arrivé, on prépare l'interface.
+// App.jsx le fait disparaître (chargement.fini) une fois affichée.
+window.chargement?.etape("Préparation de l'interface…", 94, "Rangement des photos, vidéos et sons par année.");
+
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <App />

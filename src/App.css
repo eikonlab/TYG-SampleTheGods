@@ -21,6 +21,13 @@
   box-sizing: border-box;
 }
 
+
+*,
+*::before,
+*::after {
+  cursor: none !important;
+}
+
 html,
 body,
 #root {
@@ -200,6 +207,85 @@ button {
   animation: term-cursor-blink 1s steps(1, end) infinite;
 }
 
+/* ÉCRAN DE VEILLE : en haut, « young gods ~ % figlet play the piano » puis sa sortie
+   en petites lettres de blocs, alignée à gauche comme une vraie sortie de terminal.
+   margin-bottom: auto le colle en haut (le reste du terminal reste collé en bas).
+   De temps en temps, la sortie « accroche » (petit décalage), comme les images. */
+.sleep-play {
+  flex-shrink: 0;
+  margin-bottom: auto;
+}
+
+/* Même style pour l'année en grandes lettres à chaque changement d'année (Stage.jsx). */
+.sleep-play-art,
+.term-figlet {
+  flex-shrink: 0;
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: clamp(8px, 1.3vw, 16px); /* demi-blocs : 3 lignes de haut, on peut grossir un peu */
+  line-height: 1;
+  white-space: pre;
+  color: var(--text);
+  animation: sleep-play-glitch 5.3s steps(1, end) infinite;
+}
+
+@keyframes sleep-play-glitch {
+  0%, 100% { transform: none; clip-path: none; }
+  71%      { transform: translateX(-4px); clip-path: inset(0 0 55% 0); }
+  72%      { transform: translateX(3px); clip-path: inset(40% 0 0 0); }
+  73%      { transform: none; clip-path: none; }
+  91%      { transform: translateX(2px); clip-path: inset(20% 0 30% 0); }
+  92%      { transform: none; clip-path: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-play-art,
+  .term-figlet {
+    animation: none;
+  }
+}
+
+/* ÉCRAN DE VEILLE (SleepScreen.jsx) : photo d'archive dessinée en caractères */
+.sleep-art {
+  flex-shrink: 0;
+  margin: 6px 0 2px;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 8px;
+  letter-spacing: 0;
+  white-space: pre;
+  overflow: hidden;
+  color: var(--text);
+  opacity: 0.88;
+}
+
+/* Ligne de balayage (et lignes qui accrochent) : le seul accent jaune */
+.sleep-art-scan {
+  color: var(--accent);
+  text-shadow: 0 0 6px rgba(236, 191, 41, 0.55);
+}
+
+.sleep-caption {
+  min-height: 1.4em;
+}
+
+/* « joue une note pour commencer » : apparaît et disparaît lentement */
+.sleep-hint {
+  color: var(--dim);
+  animation: sleep-hint 3.2s ease-in-out infinite;
+}
+
+@keyframes sleep-hint {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep-hint {
+    animation: none;
+  }
+}
+
 @keyframes term-cursor-blink {
   50% {
     opacity: 0;
@@ -254,6 +340,112 @@ button {
   width: 100%;
   height: auto;
   object-fit: contain;
+}
+
+/* Apparition (très courte) déstructurée, images seulement (pas les vidéos).
+   Toujours DE HAUT EN BAS, comme une image qui se charge, mais chaque image tire au
+   hasard un chargement « bugué » différent (Stage.jsx, APPEARS) :
+     steady : régulier, en tremblant
+     stall  : se bloque au milieu, puis tout arrive d'un coup
+     rewind : avance, recule (bande perdue), repart
+     chunks : gros paquets très décalés
+     flash  : l'image entière flashe, disparaît, puis se charge
+     jerky  : ligne à ligne, saccadé, avec un gros saut
+   Par à-coups (steps) et décalée à gauche/droite, comme un signal mal reçu.
+   Rien n'est dessiné par-dessus (pas de trait). */
+.term-box > img.term-img {
+  animation: 0.32s;
+}
+.term-box > img.appear-steady { animation-name: appear-steady; animation-duration: 0.32s; }
+.term-box > img.appear-stall { animation-name: appear-stall; animation-duration: 0.5s; }
+.term-box > img.appear-rewind { animation-name: appear-rewind; animation-duration: 0.42s; }
+.term-box > img.appear-chunks { animation-name: appear-chunks; animation-duration: 0.34s; }
+.term-box > img.appear-flash { animation-name: appear-flash; animation-duration: 0.4s; }
+.term-box > img.appear-jerky { animation-name: appear-jerky; animation-duration: 0.38s; }
+
+@keyframes appear-steady {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  11%  { clip-path: inset(0 0 86% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  22%  { clip-path: inset(0 0 74% 0); transform: translateX(4%); animation-timing-function: steps(1, end); }
+  33%  { clip-path: inset(0 0 61% 0); transform: translateX(-1.5%); animation-timing-function: steps(1, end); }
+  44%  { clip-path: inset(0 0 48% 0); transform: translateX(2.5%); animation-timing-function: steps(1, end); }
+  56%  { clip-path: inset(0 0 36% 0); transform: translateX(-4%); animation-timing-function: steps(1, end); }
+  67%  { clip-path: inset(0 0 24% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  78%  { clip-path: inset(0 0 13% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  89%  { clip-path: inset(0 0 4% 0); transform: translateX(0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-stall {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  8%   { clip-path: inset(0 0 84% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  16%  { clip-path: inset(0 0 66% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  24%  { clip-path: inset(0 0 55% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 55% 0); transform: translateX(-5%); animation-timing-function: steps(1, end); }
+  78%  { clip-path: inset(0 0 52% 0); transform: translateX(6%); animation-timing-function: steps(1, end); }
+  86%  { clip-path: inset(0 0 10% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-rewind {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  10%  { clip-path: inset(0 0 80% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 58% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  30%  { clip-path: inset(0 0 40% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  40%  { clip-path: inset(0 0 70% 0); transform: translateX(5%); animation-timing-function: steps(1, end); }
+  50%  { clip-path: inset(0 0 62% 0); transform: translateX(-4%); animation-timing-function: steps(1, end); }
+  60%  { clip-path: inset(0 0 38% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 20% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  80%  { clip-path: inset(0 0 32% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 6% 0); transform: translateX(-0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-chunks {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  35%  { clip-path: inset(0 0 62% 0); transform: translateX(-8%); animation-timing-function: steps(1, end); }
+  55%  { clip-path: inset(0 0 62% 0); transform: translateX(6%); animation-timing-function: steps(1, end); }
+  70%  { clip-path: inset(0 0 22% 0); transform: translateX(-6%); animation-timing-function: steps(1, end); }
+  88%  { clip-path: inset(0 0 22% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-flash {
+  0%   { clip-path: inset(0); transform: translateX(-6%); animation-timing-function: steps(1, end); }
+  8%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  20%  { clip-path: inset(0 0 88% 0); transform: translateX(3%); animation-timing-function: steps(1, end); }
+  32%  { clip-path: inset(0 0 72% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  44%  { clip-path: inset(0 0 56% 0); transform: translateX(4%); animation-timing-function: steps(1, end); }
+  56%  { clip-path: inset(0 0 42% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
+  68%  { clip-path: inset(0 0 28% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
+  80%  { clip-path: inset(0 0 14% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 5% 0); transform: translateX(0.5%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-jerky {
+  0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
+  6%   { clip-path: inset(0 0 95% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  12%  { clip-path: inset(0 0 90% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  18%  { clip-path: inset(0 0 84% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  24%  { clip-path: inset(0 0 80% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  30%  { clip-path: inset(0 0 74% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  36%  { clip-path: inset(0 0 70% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
+  42%  { clip-path: inset(0 0 40% 0); transform: translateX(9%); animation-timing-function: steps(1, end); }
+  50%  { clip-path: inset(0 0 40% 0); transform: translateX(-7%); animation-timing-function: steps(1, end); }
+  58%  { clip-path: inset(0 0 34% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  66%  { clip-path: inset(0 0 28% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  74%  { clip-path: inset(0 0 20% 0); transform: translateX(2%); animation-timing-function: steps(1, end); }
+  82%  { clip-path: inset(0 0 12% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
+  90%  { clip-path: inset(0 0 5% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
+  100% { clip-path: inset(0); transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-box > img.term-img {
+    animation: none;
+  }
 }
 
 /* Frise des années */
@@ -646,6 +838,114 @@ button {
   vertical-align: -0.4em;
 }
 
+/* ============================================================
+ * DESTRUCTION — molette de modulation MIDI (ou 1 / 2)
+ * --fx-destroy : 0 au réglage normal (et en dessous), 1 molette en haut.
+ * Classe .is-wrecked posée par App.jsx dès que --fx-destroy > 0.
+ * ============================================================ */
+
+/* Esthétique sobre : signal usé plutôt que couleurs fluo.
+   Couleurs saturées, contraste plus dur, léger flou, petit décalage rouge/bleu. */
+
+/* Texte : à peine plus de décalage rouge/bleu, pas de lueur en plus */
+.app.is-crt.is-wrecked {
+  text-shadow:
+    0 0 calc(2px * var(--fx-glow)) rgba(255, 255, 255, calc(0.35 * var(--fx-glow))),
+    0 0 calc(8px * var(--fx-glow)) rgba(255, 220, 160, calc(0.12 * var(--fx-glow))),
+    calc(0.6px * var(--fx-aberration) + 1.2px * var(--fx-destroy)) 0 0 rgba(255, 0, 60, calc(0.35 * min(var(--fx-aberration), 1.5))),
+    calc(-0.6px * var(--fx-aberration) - 1.2px * var(--fx-destroy)) 0 0 rgba(0, 160, 255, calc(0.35 * min(var(--fx-aberration), 1.5)));
+}
+
+/* Images : couleurs saturées, contraste dur, un peu de flou, petit écart RGB (filtre SVG #crt-rgbsplit) */
+.app.is-crt.is-wrecked .term-img,
+.app.is-crt.is-wrecked .key-thumb {
+  filter:
+    contrast(calc(1 + 0.15 * var(--fx-image) + 0.35 * var(--fx-destroy)))
+    saturate(calc(1 + 0.2 * var(--fx-image) + 0.6 * var(--fx-destroy)))
+    brightness(calc(1 + 0.05 * var(--fx-image) - 0.12 * var(--fx-destroy)))
+    blur(calc(0.3px * var(--fx-image) + 0.5px * var(--fx-destroy)))
+    hue-rotate(var(--wreck-hue, 0deg)) /* oscille pendant le mouvement (App.jsx) */
+    url(#crt-rgbsplit);
+}
+
+/* Lignes de balayage un peu plus marquées */
+.app.is-wrecked .crt-scanlines {
+  opacity: min(1, calc(var(--fx-scanlines) + 0.4 * var(--fx-destroy)));
+}
+
+/* Bande de ronflement secteur (50 Hz) : large bande sombre aux bords flous qui remonte
+   lentement l'écran. Opacité et position posées par App.jsx (seulement pendant le mouvement). */
+.crt-hum {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 45%;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.55) 35%,
+    rgba(0, 0, 0, 0.7) 50%,
+    rgba(0, 0, 0, 0.55) 65%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Barres d'interférence verticales (parasite radio) : larges, douces, à peine visibles,
+   elles dérivent sur le côté. Position et opacité posées par App.jsx. */
+.crt-interference {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0.09) 14px,
+    rgba(255, 255, 255, 0) 28px,
+    rgba(0, 0, 0, 0.12) 46px,
+    rgba(255, 255, 255, 0) 64px
+  );
+  mix-blend-mode: overlay;
+  opacity: 0;
+}
+
+/* Tube magnétisé : taches de couleur fixes (pureté des couleurs déréglée), plus fortes dans les coins */
+.crt-purity {
+  position: absolute;
+  inset: 0;
+  /* Teintes ternes (magenta et vert passés), juste dans deux coins */
+  background:
+    radial-gradient(ellipse at 6% 92%, rgba(140, 80, 130, 0.8), transparent 40%),
+    radial-gradient(ellipse at 96% 6%, rgba(90, 130, 90, 0.7), transparent 36%);
+  mix-blend-mode: color;
+  opacity: calc(0.28 * var(--fx-destroy));
+}
+
+/* Grain fin (parasites discrets) par-dessus tout l'écran */
+.crt-noise {
+  position: absolute;
+  inset: -50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: calc(0.12 * var(--fx-destroy));
+  mix-blend-mode: overlay;
+  animation: crt-noise 0.12s steps(1) infinite;
+}
+
+@keyframes crt-noise {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-7%, 4%); }
+  40%  { transform: translate(5%, -9%); }
+  60%  { transform: translate(-3%, 11%); }
+  80%  { transform: translate(9%, -2%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-noise {
+    animation: none;
+  }
+}
+
 /* Bug d'écran au changement d'année (classe ajoutée par App.jsx pendant quelques centaines de ms) :
    l'image saute, se décale, se fige par à-coups, et une bande de parasites traverse l'écran. */
 .app.is-glitch .middle,
@@ -960,7 +1260,7 @@ button {
   position: fixed;
   right: 12px;
   bottom: 112px;
-  z-index: 1001;
+  z-index: 50; /* sous le calque cathodique (.crt, z-index 100) : les effets passent dessus */
   max-width: calc(100vw - 24px);
   padding: 11px 14px;
   background: rgba(0, 0, 0, 0.85);

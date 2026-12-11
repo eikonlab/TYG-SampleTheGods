@@ -43,7 +43,16 @@ async function wavInfo(url) {
     while (at + 8 <= bytes.length) {
       const id = text(bytes, at, 4);
       const chunk = view.getUint32(at + 4, true);
-      if (id === "fmt ") fmt = bytes.slice(at + 8, at + 8 + 16);
+      if (id === "fmt ") {
+        fmt = bytes.slice(at + 8, at + 8 + 16);
+        // Type de codage : 1 = entiers (PCM), 3 = nombres à virgule (float 32 bits).
+        // 0xFFFE (« extensible ») : le vrai type est écrit plus loin dans le bloc.
+        const fmtView = new DataView(bytes.buffer, bytes.byteOffset + at + 8, Math.min(chunk, bytes.length - at - 8));
+        let tag = fmtView.getUint16(0, true);
+        if (tag === 0xfffe && chunk >= 26) tag = fmtView.getUint16(24, true);
+        fmt[0] = tag & 0xff;
+        fmt[1] = tag >> 8;
+      }
       if (id === "data") {
         if (!fmt) throw new Error("WAV sans format");
         const format = new DataView(fmt.buffer);
@@ -77,7 +86,6 @@ async function cutWav(ac, url, info, start, duration) {
   file.set([87, 65, 86, 69, 102, 109, 116, 32], 8); // "WAVEfmt "
   view.setUint32(16, 16, true);
   file.set(info.fmt.subarray(0, 16), 20);
-  view.setUint16(20, 1, true); // PCM simple
   file.set([100, 97, 116, 97], 36); // "data"
   view.setUint32(40, bytes.length, true);
   file.set(bytes, 44);

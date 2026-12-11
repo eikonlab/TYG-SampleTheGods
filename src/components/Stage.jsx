@@ -4,6 +4,8 @@ import { mediaCount, mediaDate, toAscii } from "./format.js";
 import PromptIcon from "./PromptIcon.jsx";
 import { LangContext, useT } from "../i18n.js";
 import SleepScreen from "./SleepScreen.jsx";
+import { attachVideo, setVideoVolume } from "../audio/synth.js";
+import { figlet } from "./figlet.js";
 
 /*
  * Stage.jsx — LA SCÈNE (un terminal)
@@ -21,6 +23,16 @@ import SleepScreen from "./SleepScreen.jsx";
  * la même ligne, à la même hauteur, qui se partagent la largeur.
  */
 
+// Chargements « bugués » des images, toujours de haut en bas (animations appear-… dans
+// App.css) : un au hasard par image, jamais deux fois le même d'affilée.
+const APPEARS = ["steady", "stall", "rewind", "chunks", "flash", "jerky"];
+let lastAppear = "";
+function randomAppear() {
+  const choices = APPEARS.filter((name) => name !== lastAppear);
+  lastAppear = choices[Math.floor(Math.random() * choices.length)];
+  return lastAppear;
+}
+
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un cadre : titre dans le filet du haut, date (ou lecture vidéo) dans celui du bas.
@@ -30,6 +42,7 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
   const [duration, setDuration] = useState(item.duration || 0);
   const [ended, setEnded] = useState(false);
   const videoRef = useRef(null);
+  const [appear] = useState(randomAppear); // tirée une fois, à l'apparition du cadre
 
   // Son de la vidéo : activé tout de suite. Si le navigateur refuse le son avant toute action
   // de l'utilisateur, la vidéo démarre sans le son, puis le son s'active au premier clic ou à la
@@ -62,9 +75,16 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
     };
   }, [sound]);
 
+  // Son de la vidéo branché sur le même chemin que le sampler (bugs du son, molette « destruction »).
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    return attachVideo(video);
+  }, []);
+
   // Volume de la vidéo (panneau Ctrl : volume général × son des vidéos).
   useEffect(() => {
-    if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, volume));
+    if (videoRef.current) setVideoVolume(videoRef.current, Math.max(0, Math.min(1, volume)));
   }, [volume]);
 
   let footer;
@@ -98,7 +118,7 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
         />
       ) : (
         <img
-          className="term-img"
+          className={`term-img appear-${appear}`}
           style={{ aspectRatio: aspect }}
           src={item.src}
           alt={item.name}
@@ -167,6 +187,10 @@ function TextEntry({ entry, isLast }) {
         <div className="term-line">
           <PromptIcon /> <span className={`term-highlight${isLast ? " is-latest" : ""}`}>cd {toAscii(entry.year)}/</span>
         </div>
+        {/* L'année en grandes lettres, comme « play the piano » sur l'écran de veille. */}
+        <pre className="term-figlet" aria-label={entry.year}>
+          {figlet(toAscii(entry.year))}
+        </pre>
         {/* is-clip : la ligne est coupée net au bord, sans "…" */}
         <div className="term-line dim is-clip">
           {"  "}
