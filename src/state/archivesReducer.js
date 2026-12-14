@@ -97,7 +97,7 @@ function noteOn(state, key, time = performance.now()) {
   // Accord : touche jouée moins de CHORD_MS après la précédente -> même ligne.
   const together = time - state.lastNoteTime < CHORD_MS;
 
-  if (!item) {
+  if (!item || !item.available) {
     const next = { ...state, pressedKeys, lastNoteTime: time };
     if (together && last?.type === "media") return next;
     return addToLog(next, { type: "text", command: true, text: `show ${year.name}/`, errorKey: "noMediaOnKey" });

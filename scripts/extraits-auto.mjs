@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../src/audio/originaux", import.meta.url));
 const LISTS = fileURLToPath(new URL("../src/audio/extraits", import.meta.url));
+const AUDIO_CACHE = fileURLToPath(new URL("../.cache/audio-index.json", import.meta.url));
 const KEYS = 76;
 const CLIP = 10; // secondes jouées par passage (voir synth.js)
 
@@ -26,6 +27,16 @@ const CLIP = 10; // secondes jouées par passage (voir synth.js)
 // Un .wav compressé (MP2, ADPCM…) compte comme illisible : le site ne sait découper que
 // les .wav non compressés (entiers 16/24/32 bits ou nombres à virgule 32/64 bits).
 function duration(file) {
+  let stat;
+  let previous;
+  try {
+    stat = fs.statSync(file);
+    previous = audioDurationCache.files[path.relative(ROOT, file)];
+    if (previous?.size === stat.size && previous?.mtime === Math.round(stat.mtimeMs)) return previous.length;
+  } catch {
+    return null;
+  }
+
   try {
     const fd = fs.openSync(file, "r");
     const head = Buffer.alloc(1024 * 1024);
@@ -46,7 +57,15 @@ function duration(file) {
           if (format !== 1 && format !== 3) return null;
           bytesPerSecond = data.readUInt32LE(at + 16);
         }
-        if (id === "data" && bytesPerSecond) return Math.min(chunk, size - at - 8) / bytesPerSecond;
+        if (id === "data" && bytesPerSecond) {
+          const length = Math.min(chunk, size - at - 8) / bytesPerSecond;
+          audioDurationCache.files[path.relative(ROOT, file)] = {
+            size: stat.size,
+            mtime: Math.round(stat.mtimeMs),
+            length,
+          };
+          return length;
+        }
         at += 8 + chunk + (chunk & 1);
       }
       return null;
@@ -56,11 +75,35 @@ function duration(file) {
       const info = data.subarray(8);
       const rate = (info[10] << 12) | (info[11] << 4) | (info[12] >> 4);
       const samples = (info[13] & 0x0f) * 2 ** 32 + info.readUInt32BE(14);
-      return rate && samples ? samples / rate : null;
+      const length = rate && samples ? samples / rate : null;
+      audioDurationCache.files[path.relative(ROOT, file)] = {
+        size: stat.size,
+        mtime: Math.round(stat.mtimeMs),
+        length,
+      };
+      return length;
     }
   } catch {}
   return null;
 }
+
+function readAudioCache() {
+  try {
+    const cache = JSON.parse(fs.readFileSync(AUDIO_CACHE, "utf8"));
+    return cache.version === 1 && cache.files && typeof cache.files === "object" ? cache : { version: 1, files: {} };
+  } catch {
+    return { version: 1, files: {} };
+  }
+}
+
+function writeAudioCache() {
+  fs.mkdirSync(path.dirname(AUDIO_CACHE), { recursive: true });
+  const temp = `${AUDIO_CACHE}.${process.pid}.part`;
+  fs.writeFileSync(temp, JSON.stringify(audioDurationCache, null, 2) + "\n");
+  fs.renameSync(temp, AUDIO_CACHE);
+}
+
+const audioDurationCache = readAudioCache();
 
 // "8:16" ou "1:02:03" → secondes, et l'inverse.
 const toSeconds = (text) => text.split(":").reduce((total, part) => total * 60 + Number(part), 0);
@@ -122,6 +165,7 @@ for (const folder of fs.readdirSync(ROOT).filter((name) => /^\d{4}$/.test(name))
   const before = fs.existsSync(listFile) ? fs.readFileSync(listFile, "utf8") : null;
   if (text !== before) fs.writeFileSync(listFile, text);
 }
+writeAudioCache();
 return report;
 }
 

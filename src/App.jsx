@@ -207,7 +207,8 @@ export default function App() {
   const [isVideoKey] = useState(() => (key) => {
     const { selectedYear, keyOffset } = stateRef.current;
     const year = YEARS[selectedYear];
-    return !!year && itemForKey(year, key, keyOffset)?.kind === "video";
+    const item = year && itemForKey(year, key, keyOffset);
+    return !!item && item.available && item.kind === "video";
   });
 
   // Note enfoncée (clavier d'ordinateur ou MIDI) : réveille l'écran de veille.
@@ -317,7 +318,13 @@ export default function App() {
   useEffect(() => {
     if (!year) return;
     const keyCount = midi.connected ? MIDI_KEY_COUNT : KEY_COUNT;
-    const keys = Array.from({ length: keyCount }, (_, key) => key);
+    const keys = [
+      ...Array.from({ length: keyCount }, (_, key) => key),
+      -2,
+      -1,
+      keyCount,
+      keyCount + 1,
+    ];
     preloadItems(keys.map((key) => itemForKey(year, key, state.keyOffset)));
   }, [year, state.keyOffset, midi.connected]);
 

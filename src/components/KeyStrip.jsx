@@ -12,6 +12,7 @@ import { itemForKey } from "../state/archivesReducer.js";
  */
 
 function Thumbnail({ item }) {
+  if (!item.available) return null;
   // Vignette légère (240 px, WebP) quand elle existe : pour les images comme pour les vidéos.
   if (item.thumb) {
     return (
@@ -72,7 +73,7 @@ export default function KeyStrip({ year, keyOffset, pressedKeys, playedKeys, isM
         const classes = ["key"];
         if (NOTE_NAMES[noteOf(key)].includes("#")) classes.push("is-black");
         if (pressedKeys.has(key)) classes.push("is-pressed");
-        if (!item) classes.push("is-empty");
+        if (!item || !item.available) classes.push("is-empty");
 
         return (
           <button

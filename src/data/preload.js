@@ -14,6 +14,24 @@
 
 const CACHE_MAX = 200; // images gardées décodées (~1600 px chacune)
 const cache = new Map(); // url → Image (gardée pour que le navigateur ne jette pas le décodage)
+const VIDEO_CACHE_MAX = 2;
+const videoCache = new Map();
+
+function preloadVideoMetadata(url) {
+  if (videoCache.has(url)) return;
+  const video = document.createElement("video");
+  video.preload = "metadata";
+  video.muted = true;
+  video.playsInline = true;
+  video.src = url;
+  videoCache.set(url, video);
+  while (videoCache.size > VIDEO_CACHE_MAX) {
+    const [oldUrl, oldVideo] = videoCache.entries().next().value;
+    oldVideo.removeAttribute("src");
+    oldVideo.load();
+    videoCache.delete(oldUrl);
+  }
+}
 
 function loadImage(url) {
   let image = cache.get(url);
@@ -34,8 +52,13 @@ function loadImage(url) {
 let preloadRun = 0;
 export function preloadItems(items) {
   const urls = [];
+  let videos = 0;
   for (const item of items) {
-    if (!item) continue;
+    if (!item || !item.available) continue;
+    if (item.kind === "video" && videos < VIDEO_CACHE_MAX) {
+      preloadVideoMetadata(item.src);
+      videos++;
+    }
     if (item.kind === "image") urls.push(item.src);
     if (item.thumb) urls.push(item.thumb);
   }

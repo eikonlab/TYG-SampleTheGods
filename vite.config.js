@@ -5,12 +5,17 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { buildExtraits } from "./scripts/extraits-auto.mjs";
+import { buildMediaIndex, readMediaIndex } from "./scripts/media-index.mjs";
 
 // Chemin calculé depuis ce fichier (et non depuis le dossier courant) :
 // le serveur commun (../serveur.mjs) lance v1 et v2 depuis le dossier prez/.
-const IMG_DIR = fileURLToPath(new URL("src/img", import.meta.url));
+const IMG_DIR = process.env.ARCHIVE_MEDIA_DIR
+  ? path.resolve(process.env.ARCHIVE_MEDIA_DIR)
+  : fileURLToPath(new URL("src/img", import.meta.url));
 // Copies légères (WebP, vidéos 720p, vignettes) faites par scripts/optimiser-medias.mjs.
-const WEB_DIR = fileURLToPath(new URL("src/img-web", import.meta.url));
+const WEB_DIR = process.env.ARCHIVE_WEB_DIR
+  ? path.resolve(process.env.ARCHIVE_WEB_DIR)
+  : fileURLToPath(new URL("src/img-web", import.meta.url));
 const PROJECT_DIR = fileURLToPath(new URL(".", import.meta.url));
 
 // Lien src/audio/originaux → all-years (dossiers <année>/AUDIO) : les enregistrements où le sampler prend ses sons.
@@ -21,105 +26,52 @@ const AUDIO_DIR = fileURLToPath(new URL("src/audio/originaux", import.meta.url))
 //   src/img             → TYG-eikon/all-years   (<année>/IMG et <année>/VIDEO)
 //   src/audio/originaux → TYG-eikon/all-years   (<année>/AUDIO)
 // Disque débranché : le site démarre quand même, sans images ni sons du sampler.
-const DISK_MEDIA = "/Volumes/TYG-eikon";
+const DISK_MEDIA = process.env.ARCHIVE_MEDIA_DIR ?? "/Volumes/TYG-eikon";
 function diskReady() {
   if (fs.existsSync(IMG_DIR)) return true;
   console.warn(`\n  ⚠ Disque externe introuvable (${DISK_MEDIA}) : branche TYG-eikon puis relance.\n`);
   return false;
 }
 
-// La copie légère existe-t-elle, et est-elle à jour (plus récente que l'original) ?
-function hasFreshCopy(sourceMtime, relative) {
-  try {
-    return fs.statSync(path.join(WEB_DIR, relative)).mtimeMs >= sourceMtime;
-  } catch {
-    return false;
-  }
-}
-const MEDIA_EXTENSIONS = ["jpg", "jpeg", "png", "gif", "webp", "mp4", "mov", "m4v"];
-
-// Lit les 12 premiers octets du fichier pour vérifier que c'est bien
-// une image ou une vidéo (et pas un fichier vide, abîmé ou mal nommé).
-async function hasMediaHeader(file) {
-  let handle;
-  try {
-    handle = await fs.promises.open(file, "r");
-    const buffer = Buffer.alloc(12);
-    const { bytesRead } = await handle.read(buffer, 0, 12, 0);
-    if (bytesRead < 12) return false;
-
-    const text = buffer.toString("latin1");
-    if (buffer[0] === 0xff && buffer[1] === 0xd8) return true;                 // JPEG
-    if (text.startsWith("\x89PNG")) return true;                                // PNG
-    if (text.startsWith("GIF8")) return true;                                   // GIF
-    if (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP") return true;   // WEBP
-    return ["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"].includes(text.slice(4, 8)); // MP4 / MOV
-  } catch {
-    return false;
-  } finally {
-    await handle?.close();
-  }
-}
-
 // Où en est la lecture du disque (affiché par l'écran de chargement, voir index.html,
 // qui le demande à l'adresse /__chargement pendant que la page démarre).
 const scan = { running: false, done: 0, total: 0, current: "", files: 0, disk: true, ms: 0 };
 
-// Liste (récursivement) les photos et vidéos de src/img.
-// Retourne { path, mtime, web, thumb } : chemin relatif (ex. "1985/PHOTO/ludande1.jpg")
-// et date de dernière modification du fichier.
-// Lecture « asynchrone » : le serveur continue de répondre pendant ce temps
-// (sinon la page resterait blanche sans rien dire).
-const SCAN_PARALLEL = 32; // fichiers vérifiés en même temps
-async function listMediaFiles(dir, prefix = "") {
-  const files = [];
-  const entries = (await fs.promises.readdir(dir, { withFileTypes: true }))
-    // Fichiers cachés, et dossiers techniques du NAS Synology (@eaDir : ses vignettes, #recycle).
-    .filter((entry) => !entry.name.startsWith(".") && !entry.name.startsWith("@") && !entry.name.startsWith("#"));
-  const top = prefix === "";
-  if (top) scan.total = entries.length;
-
-  for (let i = 0; i < entries.length; i += top ? 1 : SCAN_PARALLEL) {
-    const batch = entries.slice(i, i + (top ? 1 : SCAN_PARALLEL));
-    const found = await Promise.all(batch.map(async (entry) => {
-      const relative = prefix + entry.name;
-      const full = path.join(dir, entry.name);
-      if (top) scan.current = entry.name;
-      if (entry.isDirectory()) return listMediaFiles(full, relative + "/");
-      const extension = entry.name.split(".").pop().toLowerCase();
-      if (!MEDIA_EXTENSIONS.includes(extension) || !(await hasMediaHeader(full))) return [];
-      const mtime = (await fs.promises.stat(full)).mtimeMs;
-      const isVideo = ["mp4", "mov", "m4v"].includes(extension);
-      scan.files++;
-      return [{
-        path: relative,
-        mtime: Math.round(mtime),
-        // Copies légères disponibles (voir scripts/optimiser-medias.mjs) :
-        web: hasFreshCopy(mtime, relative + (isVideo ? ".mp4" : ".webp")),
-        thumb: hasFreshCopy(mtime, relative + ".thumb.webp"),
-      }];
-    }));
-    for (const list of found) files.push(...list);
-    if (top) scan.done = i + 1;
-  }
-
-  return files;
-}
-
-// Lecture du disque partagée : lancée au démarrage du serveur, refaite quand un fichier
-// est ajouté ou supprimé. La page attend son résultat (import "virtual:archive-files").
+// Lecture du disque partagée. Un index valide est servi immédiatement ; s'il n'existe
+// pas, il est construit de façon atomique avant que le module virtuel soit chargé.
 let scanPromise = null;
 function scanDisk() {
   if (!scanPromise) {
+    const cached = readMediaIndex();
+    if (cached) {
+      Object.assign(scan, {
+        running: false,
+        done: 1,
+        total: 1,
+        current: "",
+        files: cached.files.length,
+        disk: cached.available !== false && diskReady(),
+        ms: 0,
+      });
+      scanPromise = Promise.resolve(
+        scan.disk ? cached.files : cached.files.map((file) => ({ ...file, available: false })),
+      );
+      return scanPromise;
+    }
     const started = Date.now();
     Object.assign(scan, { running: true, done: 0, total: 0, current: "", files: 0, disk: diskReady() });
-    scanPromise = (scan.disk ? listMediaFiles(IMG_DIR) : Promise.resolve([]))
+    scanPromise = buildMediaIndex()
+      .then(({ manifest }) => {
+        scan.files = manifest.files.length;
+        return manifest.files;
+      })
       .catch((error) => {
-        console.warn("  ⚠ lecture du disque impossible :", error.message);
+        console.warn("  ⚠ index du disque impossible :", error.message);
         return [];
       })
       .finally(() => {
         scan.running = false;
+        scan.done = scan.total = 1;
         scan.ms = Date.now() - started;
       });
   }
@@ -174,7 +126,11 @@ function diskFiles(base) {
     const type = CONTENT_TYPES[file.split(".").pop().toLowerCase()] || "application/octet-stream";
     res.setHeader("Content-Type", type);
     res.setHeader("Accept-Ranges", "bytes");
-    res.setHeader("Cache-Control", "no-cache");
+    const versionedDerivative = prefix === "src/img-web/" && /[?&]v=/.test(req.url);
+    res.setHeader(
+      "Cache-Control",
+      versionedDerivative ? "public, max-age=31536000, immutable" : "no-cache",
+    );
     res.setHeader("Last-Modified", stat.mtime.toUTCString());
 
     let start = 0;
@@ -209,7 +165,7 @@ function diskFiles(base) {
 // Petit plugin : `import FILES from "virtual:archive-files"` donne la liste
 // des fichiers de src/img. Contrairement à import.meta.glob, aucun fichier
 // n'est importé, donc les noms bizarres ("?", "#", guillemets…) ne posent pas problème.
-// La liste est relue à chaque rechargement de la page.
+// La liste est persistée dans .cache/archive-index.json, puis vérifiée en arrière-plan.
 function archiveFiles() {
   const id = "virtual:archive-files";
   const resolvedId = "\0" + id;
@@ -228,8 +184,23 @@ function archiveFiles() {
       // Sons du sampler : listes src/audio/extraits/<année>.txt refaites au démarrage
       // à partir des dossiers <année>/AUDIO, puis à chaque son ajouté ou supprimé.
       if (diskReady()) buildExtraits();
-      scanDisk(); // commence à lire le disque tout de suite, sans attendre la page
+      const cached = readMediaIndex();
+      scanDisk();
+      if (cached && diskReady()) {
+        const started = Date.now();
+        buildMediaIndex()
+          .then(({ manifest, stats }) => {
+            scanPromise = Promise.resolve(manifest.files);
+            scan.files = manifest.files.length;
+            scan.ms = Date.now() - started;
+            const module = server.moduleGraph.getModuleById(resolvedId);
+            if (module) server.moduleGraph.invalidateModule(module);
+            console.log(`  index média vérifié : ${stats.indexed} changé(s), ${stats.reused} réutilisé(s)`);
+          })
+          .catch((error) => console.warn("  ⚠ mise à jour de l'index impossible :", error.message));
+      }
       let soundTimer = null;
+      let mediaTimer = null;
       const refreshSounds = (file) => {
         if (!/\/AUDIO\/[^/]*\.(wav|flac)$/i.test(file) || path.basename(file).startsWith(".")) return;
         clearTimeout(soundTimer); // plusieurs fichiers copiés d'un coup : une seule mise à jour
@@ -242,12 +213,22 @@ function archiveFiles() {
       const refresh = (file) => {
         refreshSounds(file);
         if (!file.startsWith(IMG_DIR) && !file.startsWith(WEB_DIR)) return;
-        scanPromise = null; // relire le disque au prochain chargement
-        const module = server.moduleGraph.getModuleById(resolvedId);
-        if (module) server.moduleGraph.invalidateModule(module);
+        clearTimeout(mediaTimer);
+        mediaTimer = setTimeout(() => {
+          buildMediaIndex()
+            .then(({ manifest }) => {
+              scanPromise = Promise.resolve(manifest.files);
+              scan.files = manifest.files.length;
+              const module = server.moduleGraph.getModuleById(resolvedId);
+              if (module) server.moduleGraph.invalidateModule(module);
+              console.log("  index média mis à jour");
+            })
+            .catch((error) => console.warn("  ⚠ mise à jour de l'index impossible :", error.message));
+        }, 1000);
       };
       server.watcher.on("add", refresh);
       server.watcher.on("unlink", refresh);
+      server.watcher.on("change", refresh);
     },
   };
 }

@@ -74,8 +74,10 @@ src/img              →  /Volumes/TYG-eikon/all-years
 src/audio/originaux  →  /Volumes/TYG-eikon/all-years
 ```
 
-- Les photos et vidéos sont lues **en original** directement sur le disque
-  (pas de copies légères). Les fichiers audio de `AUDIO/` sont ignorés par la galerie.
+- Les photos et vidéos sont lues directement sur le disque. Les copies légères
+  optionnelles de `src/img-web/` sont préférées quand elles sont disponibles ; sinon
+  le fichier original reste le secours. Les fichiers audio de `AUDIO/` sont ignorés
+  par la galerie.
   Les dossiers techniques (`@eaDir`, `#recycle`, fichiers `._…`) sont ignorés.
 - Le sampler lit ses sons **directement dans les .wav / .flac de `<année>/AUDIO`** :
   seules les 10 secondes utiles sont téléchargées (voir `src/audio/decoupe.js`).
@@ -90,8 +92,59 @@ src/audio/originaux  →  /Volumes/TYG-eikon/all-years
   quand même, mais sans images ni sons (message dans le terminal).
 - Ne pas renommer le disque ni le dossier `all-years` : les liens s'arrêteraient.
 - Ajouter des photos : les mettre sur le disque, dans `all-years/<année>/IMG/`.
+- Ajouter des vidéos : les mettre dans `all-years/<année>/VIDEO/`. À l'indexation,
+  les vidéos longues deviennent des segments virtuels consécutifs de 20 secondes.
+  Elles pointent toutes vers le même fichier ; aucun média n'est dupliqué.
 - Refaire un lien (si besoin) :
   `ln -s "/Volumes/TYG-eikon/all-years" src/img`
   `ln -s "/Volumes/TYG-eikon/all-years" src/audio/originaux`
 - `npm run build` ne copie rien : `dist/media` et `dist/audio` sont des liens vers le
   disque. Pour mettre en ligne, envoyer `dist/` en suivant les liens (ex. `rsync -L`).
+
+## Index et chargement des médias
+
+L'index visuel est persistant dans `.cache/archive-index.json`. Il contient les
+chemins, tailles, dates, durées vidéo et l'état des copies légères. Au démarrage,
+Vite charge cet index immédiatement, puis vérifie les changements en arrière-plan.
+Un fichier inchangé n'est ni rouvert ni reprobe.
+
+Commandes :
+
+```
+npm run index         # index incrémental, sans transcodage
+npm run index:force   # reprobe tous les fichiers
+npm run index:verify  # somme SHA-256 complète (lent, diagnostic/migration)
+npm run medias        # WebP et vignettes, incrémental
+npm run medias:videos # mêmes choses + vidéos H.264 720p fast-start
+```
+
+`index` dépend de `ffprobe` pour connaître la durée des nouvelles vidéos. S'il n'est
+pas disponible, la vidéo reste indexée comme un seul élément ; l'index peut être
+complété après installation avec `npm run index:force`.
+
+Le navigateur ne précharge que la fenêtre de 17 touches, quelques voisines, et au
+plus deux métadonnées vidéo. Les décodages restent en cache mémoire pour la session.
+Pour les segments virtuels de 20 secondes, le lecteur cherche directement le début
+dans le fichier servi par plages, puis s'arrête à la fin et garde la dernière image.
+
+Les dérogations éditoriales se mettent dans `media-index.overrides.json`, par chemin
+source exact :
+
+```json
+{
+  "version": 1,
+  "sources": {
+    "2026/VIDEO/longue.mov": {
+      "exclude": false,
+      "posterTime": 42,
+      "segments": [
+        { "in": 10, "out": 30, "label": "ouverture", "loop": false },
+        { "in": 90, "out": 110, "label": "finale", "loop": true }
+      ]
+    }
+  }
+}
+```
+
+Les originaux restent la source de vérité. L'index, les dérivés et les fichiers
+temporaires peuvent être supprimés et reconstruits.

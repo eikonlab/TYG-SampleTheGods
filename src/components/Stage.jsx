@@ -36,7 +36,7 @@ function randomAppear() {
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un cadre : titre dans le filet du haut, date (ou lecture vidéo) dans celui du bas.
-function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
+function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
   const t = useT();
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(item.duration || 0);
@@ -50,8 +50,9 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (!sound) {
+    if (!sound || !active) {
       video.muted = true;
+      video.pause();
       return;
     }
 
@@ -73,14 +74,14 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
-  }, [sound]);
+  }, [sound, active]);
 
   // Son de la vidéo branché sur le même chemin que le sampler (bugs du son, molette « destruction »).
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !active) return;
     return attachVideo(video);
-  }, []);
+  }, [active]);
 
   // Volume de la vidéo (panneau Ctrl : volume général × son des vidéos).
   useEffect(() => {
@@ -101,18 +102,38 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
         <video
           className="term-img"
           style={{ aspectRatio: aspect }}
-          src={item.src}
+          src={active ? item.src : undefined}
           poster={item.thumb ?? undefined}
-          preload="auto"
-          autoPlay
+          preload={active ? "metadata" : "none"}
+          autoPlay={active}
           playsInline
           ref={videoRef}
           onLoadedMetadata={(event) => {
-            const { videoWidth, videoHeight, duration: length } = event.currentTarget;
+            const video = event.currentTarget;
+            const { videoWidth, videoHeight } = video;
             if (videoWidth && videoHeight) onAspect(videoWidth / videoHeight);
-            setDuration(length);
+            setDuration(item.segmentEnd ? item.segmentEnd - item.segmentStart : item.duration || video.duration);
+            if (item.segmentStart && Math.abs(video.currentTime - item.segmentStart) > 0.05) {
+              video.currentTime = item.segmentStart;
+            }
+            setEnded(false);
           }}
-          onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+          onSeeked={(event) => {
+            if (active) event.currentTarget.play().catch(() => {});
+          }}
+          onTimeUpdate={(event) => {
+            const video = event.currentTarget;
+            const elapsed = Math.max(0, video.currentTime - item.segmentStart);
+            setTime(elapsed);
+            if (!item.segmentEnd || video.currentTime < item.segmentEnd - 0.03) return;
+            if (item.segmentLoop) {
+              video.currentTime = item.segmentStart;
+              video.play().catch(() => {});
+              return;
+            }
+            video.pause();
+            setEnded(true);
+          }}
           onEnded={() => setEnded(true)}
           onError={onFailed}
         />
@@ -136,17 +157,20 @@ function MediaBox({ item, aspect, sound, volume, onAspect, onFailed }) {
 }
 
 // Une ligne de médias (1 média, ou plusieurs pour un accord).
-function MediaGroup({ entry, sound, volume, onMediaFailed }) {
+function MediaGroup({ entry, sound, volume, active, onMediaFailed }) {
   const { items, year } = entry;
   // Rapport largeur/hauteur de chaque média, corrigé quand le fichier est chargé.
   const [aspects, setAspects] = useState({});
-  const aspectOf = (item) => aspects[item.src] ?? item.width / item.height;
+  const aspectOf = (item) => aspects[item.id] ?? item.width / item.height;
   const sum = items.reduce((total, item) => total + aspectOf(item), 0);
   // Que des images verticales → la ligne a droit à plus de hauteur.
   const isPortrait = items.every((item) => aspectOf(item) < 1);
   const height = isPortrait ? "var(--media-h-portrait)" : "var(--media-h)";
 
-  const names = toAscii(items.length === 1 ? items[0].name : `{${items.map((item) => item.name).join(",")}}`);
+  const labelOf = (item) => item.segmentEnd
+    ? `${item.segmentLabel || item.name}#${item.segmentIndex + 1}[${formatTime(item.segmentStart)}-${formatTime(item.segmentEnd)}]`
+    : item.name;
+  const names = toAscii(items.length === 1 ? labelOf(items[0]) : `{${items.map(labelOf).join(",")}}`);
 
   return (
     <div className="term-entry">
@@ -160,12 +184,13 @@ function MediaGroup({ entry, sound, volume, onMediaFailed }) {
       >
         {items.map((item) => (
           <MediaBox
-            key={item.src}
+            key={item.id}
             item={item}
             aspect={aspectOf(item)}
             sound={sound}
             volume={volume}
-            onAspect={(value) => setAspects((current) => ({ ...current, [item.src]: value }))}
+            active={active}
+            onAspect={(value) => setAspects((current) => ({ ...current, [item.id]: value }))}
             onFailed={() => {
               forgetItem(item); // ne plus le compter ni le proposer
               onMediaFailed(item);
@@ -219,6 +244,7 @@ function TextEntry({ entry, isLast }) {
 export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", sleepSince, sleepPrompt, typed = "" }) {
   const t = useT();
   const lastMedia = [...log].reverse().find((entry) => entry.type === "media");
+  const activeMedia = log[log.length - 1]?.type === "media" ? lastMedia : null;
 
   return (
     <div className="stage">
@@ -230,7 +256,8 @@ export default function Stage({ year, log, started, videoVolume = 1, onMediaFail
             {entry.type === "media" ? (
               <MediaGroup
                 entry={entry}
-                sound={started && entry === lastMedia}
+                sound={started && entry === activeMedia}
+                active={entry === activeMedia}
                 volume={videoVolume}
                 onMediaFailed={onMediaFailed}
               />

@@ -25,6 +25,11 @@ const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const IMG_DIR = path.join(ROOT, "src/img");
 const WEB_DIR = path.join(ROOT, "src/img-web");
+const OVERRIDES_FILE = path.join(ROOT, "media-index.overrides.json");
+let overrides = { sources: {} };
+try {
+  overrides = JSON.parse(fs.readFileSync(OVERRIDES_FILE, "utf8"));
+} catch {}
 
 // Réglages
 const IMAGE_MAX = 1600;   // côté le plus long des images (px)
@@ -56,7 +61,7 @@ const withVideos = process.argv.includes("--videos");
 function listFiles(dir, prefix = "") {
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith(".")) continue;
+    if (entry.name.startsWith(".") || entry.name.startsWith("@") || entry.name.startsWith("#")) continue;
     const relative = prefix + entry.name;
     if (entry.isDirectory()) files.push(...listFiles(path.join(dir, entry.name), relative + "/"));
     else files.push(relative);
@@ -112,11 +117,26 @@ async function convertVideo(relative) {
   const thumb = path.join(WEB_DIR, relative + ".thumb.webp");
   let done = "skip";
 
-  if (!upToDate(source, thumb)) {
+  const overrideChanged = (() => {
+    try {
+      return fs.statSync(OVERRIDES_FILE).mtimeMs > fs.statSync(thumb).mtimeMs;
+    } catch {
+      return false;
+    }
+  })();
+  if (!upToDate(source, thumb) || overrideChanged) {
     // Vignette : image d'aperçu fabriquée par Quick Look (qlmanage), puis convertie en WebP.
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "thumb-"));
     try {
-      await run("qlmanage", ["-t", "-s", "480", "-o", tmpDir, source], { timeout: 60_000 });
+      const posterTime = Number(overrides.sources?.[relative]?.posterTime) || 0;
+      if (HAS_FFMPEG) {
+        await run("ffmpeg", [
+          "-y", "-v", "error", "-ss", String(posterTime), "-i", source,
+          "-frames:v", "1", path.join(tmpDir, "frame.png"),
+        ]);
+      } else {
+        await run("qlmanage", ["-t", "-s", "480", "-o", tmpDir, source], { timeout: 60_000 });
+      }
       const png = fs.readdirSync(tmpDir).find((name) => name.endsWith(".png"));
       if (png) {
         await writeAtomic(thumb, (temp) =>

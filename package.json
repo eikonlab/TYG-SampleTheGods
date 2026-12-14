@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "index": "node scripts/media-index.mjs",
+    "index:force": "node scripts/media-index.mjs --force",
+    "index:verify": "node scripts/media-index.mjs --verify",
     "medias": "node scripts/optimiser-medias.mjs",
     "medias:videos": "node scripts/optimiser-medias.mjs --videos",
     "extraits": "node scripts/extraits-auto.mjs"

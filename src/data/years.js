@@ -22,10 +22,12 @@
 // Elle est fabriquée par le plugin "archive-files" dans vite.config.js,
 // qui écarte déjà les fichiers vides ou abîmés.
 import FILES from "virtual:archive-files";
+import MEDIA_OVERRIDES from "../../media-index.overrides.json";
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v"];
 const UNDATED = "sans-date";
 const LAST_YEAR = 2026; // la frise va toujours au moins jusqu'à cette année (vide s'il n'y a rien)
+const VIDEO_SEGMENT_SECONDS = 20;
 
 // Cherche une date dans un texte, ou retourne null.
 function dateFromText(text) {
@@ -53,8 +55,9 @@ const WEB_BASE =
   import.meta.env.VITE_MEDIA_WEB_URL ??
   (import.meta.env.DEV ? import.meta.env.BASE_URL + "src/img-web/" : "../media-web/");
 
-function fileUrl(path, base = MEDIA_BASE) {
-  return base + path.split("/").map(encodeURIComponent).join("/");
+function fileUrl(path, base = MEDIA_BASE, version = null) {
+  const url = base + path.split("/").map(encodeURIComponent).join("/");
+  return version === null ? url : `${url}?v=${encodeURIComponent(version)}`;
 }
 
 /* Fichiers que le navigateur n'a pas réussi à afficher */
@@ -102,34 +105,79 @@ export function forgetItem(item) {
 
 /* Construction des années */
 
-function createItem({ path, mtime, web, thumb }) {
+function createItem({ path, mtime, web, thumb, duration: sourceDuration = 0, available = true }, segment = null) {
   const parts = path.split("/");
   const name = parts[parts.length - 1];
   const kind = VIDEO_EXTENSIONS.includes(name.split(".").pop().toLowerCase()) ? "video" : "image";
   // Date lue dans le nom du fichier, sinon dans ses dossiers ("26.04.2018 LUZERN/…").
   const date = dateFromText(name) ?? dateFromText(path);
+  const posterTime = MEDIA_OVERRIDES.sources?.[path]?.posterTime;
 
   let yearName = UNDATED;
   if (parts.length > 1 && /^\d{4}$/.test(parts[0]) && parts[0] !== "0000") yearName = parts[0]; // 0000 = sans date
   else if (date) yearName = String(date.getFullYear());
 
   return {
+    id: segment ? `${path}#${segment.index}:${segment.start}-${segment.end}` : path,
     kind,
     name,
     path,
     mtime,
+    sourcePath: path,
+    available,
+    segmentIndex: segment?.index ?? 0,
+    segmentStart: segment?.start ?? 0,
+    segmentEnd: segment?.end ?? 0,
+    segmentLabel: segment?.label ?? null,
+    segmentLoop: segment?.loop ?? MEDIA_OVERRIDES.sources?.[path]?.loop === true,
+    posterTime: Number.isFinite(Number(posterTime)) ? Number(posterTime) : 0,
     yearName,
     // Copie légère si elle existe (WebP 1600 px / vidéo 720p), sinon l'original.
-    src: web ? fileUrl(path + (kind === "video" ? ".mp4" : ".webp"), WEB_BASE) : fileUrl(path),
+    src: web
+      ? fileUrl(path + (kind === "video" ? ".mp4" : ".webp"), WEB_BASE, mtime)
+      : fileUrl(path),
     // Vignette 240 px (bande des touches, image d'attente des vidéos), ou null.
-    thumb: thumb ? fileUrl(path + ".thumb.webp", WEB_BASE) : null,
+    thumb: thumb ? fileUrl(path + ".thumb.webp", WEB_BASE, mtime) : null,
     date,
     // Taille et durée provisoires, remplacées quand le fichier est chargé (rememberMediaInfo).
     width: kind === "video" ? 640 : 600,
     height: kind === "video" ? 360 : 400,
-    duration: 0,
+    duration: segment ? segment.end - segment.start : sourceDuration || 0,
     loaded: false,
   };
+}
+
+function createItems(file) {
+  const extension = file.path.split(".").pop().toLowerCase();
+  if (!VIDEO_EXTENSIONS.includes(extension)) return [createItem(file)];
+
+  const override = MEDIA_OVERRIDES.sources?.[file.path];
+  if (override?.exclude) return [];
+  const explicit = Array.isArray(override?.segments) ? override.segments : null;
+  if (explicit) {
+    return explicit
+      .map((segment, index) => ({
+        index,
+        start: Math.max(0, Number(segment.in) || 0),
+        end: Math.max(0, Number(segment.out) || 0),
+        label: segment.label || null,
+        loop: segment.loop === true,
+      }))
+      .filter((segment) => segment.end > segment.start)
+      .map((segment) => createItem(file, segment));
+  }
+
+  if (!file.duration || file.duration <= VIDEO_SEGMENT_SECONDS) return [createItem(file)];
+  const segments = [];
+  for (let start = 0, index = 0; start < file.duration; start += VIDEO_SEGMENT_SECONDS, index++) {
+    segments.push(createItem(file, {
+      index,
+      start,
+      end: Math.min(file.duration, start + VIDEO_SEGMENT_SECONDS),
+      loop: override?.loop === true,
+    }));
+  }
+  return segments;
 }
 
 function createYears() {
@@ -137,9 +185,10 @@ function createYears() {
 
   for (const file of FILES) {
     if (failedKeys.has(fileKey(file.path, file.mtime))) continue;
-    const item = createItem(file);
-    if (!groups.has(item.yearName)) groups.set(item.yearName, []);
-    groups.get(item.yearName).push(item);
+    for (const item of createItems(file)) {
+      if (!groups.has(item.yearName)) groups.set(item.yearName, []);
+      groups.get(item.yearName).push(item);
+    }
   }
 
   // "sans-date" en premier, puis les années dans l'ordre.
@@ -164,7 +213,9 @@ function createYears() {
     name: yearName,
     items: groups
       .get(yearName)
-      .sort((a, b) => a.path.localeCompare(b.path, "fr", { numeric: true })),
+      .sort((a, b) =>
+        a.path.localeCompare(b.path, "fr", { numeric: true }) || a.segmentIndex - b.segmentIndex
+      ),
   }));
 }
 

@@ -37,8 +37,8 @@ const RELEASE = 0.4;   // fondu de sortie quand on relâche (secondes)
 const LOOP = true;     // l'extrait tourne en boucle tant que la touche est tenue
 const KEYBOARD_NOTE = 60;  // note de la touche "a" du clavier d'ordinateur
 const KEYBOARD_KEYS = 17;  // touches a … ; (préchargées en premier à chaque changement d'année)
-const CACHE_MAX = 100;     // nombre d'extraits décodés gardés en mémoire (~3,5 Mo chacun) :
-                           // les 76 de l'année affichée + quelques-uns de l'année d'avant
+const PRELOAD_NEIGHBORS = 2;
+const CACHE_MAX = 48;      // extraits décodés gardés en mémoire (~3,5 Mo chacun)
 
 // Même volume pour tous les sons : chaque extrait est remis au même niveau sonore
 // moyen (TARGET_RMS) quand il est décodé, et le son des vidéos est réglé en continu
@@ -144,25 +144,27 @@ function clipFor(clips, note) {
   return clips[(((note - FIRST_MIDI_NOTE) % n) + n) % n];
 }
 
-// Appelé par App.jsx quand l'année change (et à l'ouverture de la page) :
-// on précharge TOUS les extraits de l'année (76, un par touche MIDI), pour qu'une
-// touche sonne tout de suite, même la première fois. Les touches de l'ordinateur
-// passent en premier. Un par un, pour ne pas faire ramer l'affichage ; si l'année
-// change entre-temps, l'ancien préchargement s'arrête.
+// Appelé par App.jsx quand l'année change : précharge les 17 touches visibles et
+// deux voisines de chaque côté. Les autres sont décodées à la demande.
 let preloadRun = 0;
 export function setSamplerYear(name) {
+  const run = ++preloadRun;
   currentYear = clipYearFor(String(name));
   const clips = CLIPS[currentYear];
   if (!clips) return;
   getContext(); // le décodage marche même si le son est encore bloqué par le navigateur
 
-  const first = [];
-  for (let i = 0; i < KEYBOARD_KEYS; i++) first.push(clipFor(clips, KEYBOARD_NOTE + i));
-  const order = [...new Set([...first, ...clips])];
+  const order = [];
+  for (let i = 0; i < KEYBOARD_KEYS; i++) {
+    order.push(clipFor(clips, KEYBOARD_NOTE + i));
+  }
+  for (const i of [-2, -1, KEYBOARD_KEYS, KEYBOARD_KEYS + 1]) {
+    order.push(clipFor(clips, KEYBOARD_NOTE + i));
+  }
+  const unique = [...new Set(order)];
 
-  const run = ++preloadRun;
   (async () => {
-    for (const clip of order) {
+    for (const clip of unique) {
       if (run !== preloadRun) return;
       await loadClip(clip);
     }
