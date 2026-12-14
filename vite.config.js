@@ -6,6 +6,11 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { buildExtraits } from "./scripts/extraits-auto.mjs";
 import { buildMediaIndex, readMediaIndex } from "./scripts/media-index.mjs";
+import { readAudioClipsIndex } from "./scripts/generer-clips-audio.mjs";
+import { readLocalCacheConfig } from "./scripts/cache-local.mjs";
+import { loadProjectEnv } from "./scripts/env.mjs";
+
+loadProjectEnv();
 
 // Chemin calculé depuis ce fichier (et non depuis le dossier courant) :
 // le serveur commun (../serveur.mjs) lance v1 et v2 depuis le dossier prez/.
@@ -13,13 +18,24 @@ const IMG_DIR = process.env.ARCHIVE_MEDIA_DIR
   ? path.resolve(process.env.ARCHIVE_MEDIA_DIR)
   : fileURLToPath(new URL("src/img", import.meta.url));
 // Copies légères (WebP, vidéos 720p, vignettes) faites par scripts/optimiser-medias.mjs.
-const WEB_DIR = process.env.ARCHIVE_WEB_DIR
-  ? path.resolve(process.env.ARCHIVE_WEB_DIR)
-  : fileURLToPath(new URL("src/img-web", import.meta.url));
 const PROJECT_DIR = fileURLToPath(new URL(".", import.meta.url));
+const LOCAL_CACHE = readLocalCacheConfig();
+const LOCAL_CACHE_READY = !!LOCAL_CACHE &&
+  fs.existsSync(LOCAL_CACHE.mediaWeb) &&
+  fs.existsSync(LOCAL_CACHE.audioClips);
+const WEB_DIR = LOCAL_CACHE_READY
+  ? LOCAL_CACHE.mediaWeb
+  : process.env.ARCHIVE_WEB_DIR
+    ? path.resolve(process.env.ARCHIVE_WEB_DIR)
+    : fileURLToPath(new URL("src/img-web", import.meta.url));
 
 // Lien src/audio/originaux → all-years (dossiers <année>/AUDIO) : les enregistrements où le sampler prend ses sons.
-const AUDIO_DIR = fileURLToPath(new URL("src/audio/originaux", import.meta.url));
+const AUDIO_DIR = process.env.ARCHIVE_AUDIO_DIR
+  ? path.resolve(process.env.ARCHIVE_AUDIO_DIR)
+  : fileURLToPath(new URL("src/audio/originaux", import.meta.url));
+const AUDIO_CLIPS_DIR = LOCAL_CACHE_READY
+  ? LOCAL_CACHE.audioClips
+  : fileURLToPath(new URL("src/audio/clips", import.meta.url));
 
 // v4 : src/img et src/audio/originaux ne sont PAS dans le projet, ce sont des liens
 // symboliques vers le disque externe (voir README.md, « Médias sur le disque externe ») :
@@ -28,7 +44,7 @@ const AUDIO_DIR = fileURLToPath(new URL("src/audio/originaux", import.meta.url))
 // Disque débranché : le site démarre quand même, sans images ni sons du sampler.
 const DISK_MEDIA = process.env.ARCHIVE_MEDIA_DIR ?? "/Volumes/TYG-eikon";
 function diskReady() {
-  if (fs.existsSync(IMG_DIR)) return true;
+  if (LOCAL_CACHE_READY || fs.existsSync(IMG_DIR)) return true;
   console.warn(`\n  ⚠ Disque externe introuvable (${DISK_MEDIA}) : branche TYG-eikon puis relance.\n`);
   return false;
 }
@@ -96,7 +112,12 @@ const CONTENT_TYPES = {
   wav: "audio/wav", flac: "audio/flac", mp3: "audio/mpeg", m4a: "audio/mp4", aif: "audio/aiff", aiff: "audio/aiff",
 };
 function diskFiles(base) {
-  const roots = { "src/img/": IMG_DIR, "src/img-web/": WEB_DIR, "src/audio/originaux/": AUDIO_DIR };
+  const roots = {
+    "src/img/": IMG_DIR,
+    "src/img-web/": WEB_DIR,
+    "src/audio/originaux/": AUDIO_DIR,
+    "src/audio/clips/": AUDIO_CLIPS_DIR,
+  };
   return (req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
     let pathname = req.url.split("?")[0]; // les « ? » des noms arrivent encodés (%3F)
@@ -126,7 +147,8 @@ function diskFiles(base) {
     const type = CONTENT_TYPES[file.split(".").pop().toLowerCase()] || "application/octet-stream";
     res.setHeader("Content-Type", type);
     res.setHeader("Accept-Ranges", "bytes");
-    const versionedDerivative = prefix === "src/img-web/" && /[?&]v=/.test(req.url);
+    const versionedDerivative =
+      (prefix === "src/img-web/" || prefix === "src/audio/clips/") && /[?&]v=/.test(req.url);
     res.setHeader(
       "Cache-Control",
       versionedDerivative ? "public, max-age=31536000, immutable" : "no-cache",
@@ -169,24 +191,31 @@ function diskFiles(base) {
 function archiveFiles() {
   const id = "virtual:archive-files";
   const resolvedId = "\0" + id;
+  const clipsId = "virtual:audio-clips";
+  const resolvedClipsId = "\0" + clipsId;
 
   return {
     name: "archive-files",
-    resolveId: (source) => (source === id ? resolvedId : null),
+    resolveId: (source) => source === id ? resolvedId : source === clipsId ? resolvedClipsId : null,
     async load(loadedId) {
-      if (loadedId !== resolvedId) return null;
-      // Le build (npm run build) n'a pas de serveur : il lit le disque ici.
-      return `export default ${JSON.stringify(await scanDisk())};`;
+      if (loadedId === resolvedId) {
+        // Le build (npm run build) n'a pas de serveur : il lit le disque ici.
+        return `export default ${JSON.stringify(await scanDisk())};`;
+      }
+      if (loadedId === resolvedClipsId) {
+        return `export default ${JSON.stringify(readAudioClipsIndex())};`;
+      }
+      return null;
     },
     configureServer(server) {
       server.middlewares.use(scanProgress);
       server.middlewares.use(diskFiles(server.config.base));
       // Sons du sampler : listes src/audio/extraits/<année>.txt refaites au démarrage
       // à partir des dossiers <année>/AUDIO, puis à chaque son ajouté ou supprimé.
-      if (diskReady()) buildExtraits();
+      if (fs.existsSync(IMG_DIR)) buildExtraits();
       const cached = readMediaIndex();
       scanDisk();
-      if (cached && diskReady()) {
+      if (cached && fs.existsSync(IMG_DIR)) {
         const started = Date.now();
         buildMediaIndex()
           .then(({ manifest, stats }) => {
@@ -250,7 +279,7 @@ function copyMedia() {
       // L'archive pèse ~1,7 To : rien n'est copié sur le Mac. dist/media et dist/audio sont
       // des liens vers le disque externe. Pour mettre le site en ligne, envoyer dist/ en
       // suivant les liens (ex. rsync -L) pour que les vrais fichiers partent.
-      const links = { media: IMG_DIR, audio: AUDIO_DIR };
+      const links = { media: IMG_DIR, audio: AUDIO_DIR, "audio-clips": AUDIO_CLIPS_DIR };
       if (fs.existsSync(WEB_DIR)) links["media-web"] = WEB_DIR;
       for (const [name, source] of Object.entries(links)) {
         const target = path.join(outDir, name);
@@ -258,7 +287,11 @@ function copyMedia() {
         fs.rmSync(target, { recursive: true, force: true });
         if (fs.existsSync(source)) fs.symlinkSync(fs.realpathSync(source), target);
       }
-      console.log(`  dist/media et dist/audio : liens vers le disque externe (${DISK_MEDIA})`);
+      console.log(
+        LOCAL_CACHE_READY
+          ? `  dist/media-web et dist/audio-clips : liens vers le cache local (${LOCAL_CACHE.output})`
+          : `  dist/media et dist/audio : liens vers le disque externe (${DISK_MEDIA})`,
+      );
     },
   };
 }
@@ -275,7 +308,7 @@ export default defineConfig(({ command }) => {
       host: "127.0.0.1",
       port: 5173,
       strictPort: true,
-      fs: { allow: [PROJECT_DIR, DISK_MEDIA] },
+      fs: { allow: [PROJECT_DIR, DISK_MEDIA, ...(LOCAL_CACHE_READY ? [LOCAL_CACHE.output] : [])] },
     },
     ...(standaloneBuild && {
       base: "./", // chemins relatifs : dist/ marche à la racine d'un site ou dans un sous-dossier
@@ -283,6 +316,7 @@ export default defineConfig(({ command }) => {
         "import.meta.env.VITE_MEDIA_URL": JSON.stringify("./media/"),
         "import.meta.env.VITE_MEDIA_WEB_URL": JSON.stringify("./media-web/"),
         "import.meta.env.VITE_AUDIO_URL": JSON.stringify("./audio/"),
+        "import.meta.env.VITE_AUDIO_CLIPS_URL": JSON.stringify("./audio-clips/"),
       },
     }),
   };

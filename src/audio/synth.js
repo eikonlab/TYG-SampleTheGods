@@ -29,6 +29,7 @@
 
 import { FIRST_MIDI_NOTE } from "../constants.js";
 import { cutClip } from "./decoupe.js";
+import AUDIO_CLIPS_INDEX from "virtual:audio-clips";
 
 // Réglages du son
 const VOLUME = 0.8;
@@ -54,6 +55,9 @@ const CLIP_LENGTH = 10; // secondes jouées à partir du moment indiqué dans ex
 const AUDIO_BASE =
   import.meta.env.VITE_AUDIO_URL ??
   (import.meta.env.DEV ? import.meta.env.BASE_URL + "src/audio/originaux/" : "../audio/");
+const AUDIO_CLIPS_BASE =
+  import.meta.env.VITE_AUDIO_CLIPS_URL ??
+  (import.meta.env.DEV ? import.meta.env.BASE_URL + "src/audio/clips/" : "../audio-clips/");
 
 // Passages rangés par année : { "1987": [{ id, number, url, start }, …], … }
 // On ne garde que les passages enregistrés CETTE année-là : un enregistrement de
@@ -80,6 +84,7 @@ for (const path of Object.keys(lists).sort()) {
       number: Number(number),
       url: AUDIO_BASE + file.split("/").map(encodeURIComponent).join("/"),
       start: seconds(time),
+      clip: AUDIO_CLIPS_INDEX.clips[`${folder}/${String(Number(number)).padStart(2, "0")}`],
     });
   }
 }
@@ -127,7 +132,22 @@ function loadClip(item) {
   if (clip) {
     buffers.delete(item.id); // remis en dernier = utilisé récemment
   } else {
-    clip = cutClip(getContext(), item.url, item.start, CLIP_LENGTH).then(normalize).catch((error) => {
+    const generatedUrl = item.clip
+      ? `${AUDIO_CLIPS_BASE}${item.clip.year}/${String(item.clip.number).padStart(2, "0")}.m4a?v=${item.clip.version}`
+      : null;
+    const loadOriginal = () => cutClip(getContext(), item.url, item.start, CLIP_LENGTH);
+    clip = (async () => {
+      if (generatedUrl) {
+        try {
+          const response = await fetch(generatedUrl);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return normalize(await getContext().decodeAudioData(await response.arrayBuffer()));
+        } catch (error) {
+          console.warn(`Clip préconverti indisponible, source originale utilisée : ${generatedUrl}`, error);
+        }
+      }
+      return normalize(await loadOriginal());
+    })().catch((error) => {
       console.warn(`Son introuvable : ${decodeURIComponent(item.url)} à ${item.start} s`, error);
       buffers.delete(item.id); // réessayé la prochaine fois
       return null;

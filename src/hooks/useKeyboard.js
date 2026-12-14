@@ -42,8 +42,8 @@ export function useKeyboard(dispatch, isVideoKey = () => false) {
       if (pianoKey >= 0) {
         event.preventDefault();
         if (!event.repeat) {
-          if (!isVideoKey(pianoKey)) synthNoteOn(KEYBOARD_BASE_NOTE + pianoKey);
-          dispatch({ type: "noteOn", key: pianoKey, time: performance.now() });
+          if (!isVideoKey(pianoKey, false)) synthNoteOn(KEYBOARD_BASE_NOTE + pianoKey);
+          dispatch({ type: "noteOn", key: pianoKey, time: performance.now(), overview: false });
         }
       }
     }

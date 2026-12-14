@@ -3,6 +3,9 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { loadProjectEnv } from "./env.mjs";
+
+loadProjectEnv();
 
 const run = promisify(execFile);
 const PROJECT_DIR = fileURLToPath(new URL("..", import.meta.url));

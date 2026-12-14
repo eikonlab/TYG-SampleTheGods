@@ -204,10 +204,10 @@ export default function App() {
   // Une touche qui ouvre une vidéo ne joue pas d'extrait du sampler : on n'entend que la vidéo.
   const stateRef = useRef(state);
   stateRef.current = state;
-  const [isVideoKey] = useState(() => (key) => {
+  const [isVideoKey] = useState(() => (key, overview = midi?.connected ?? false) => {
     const { selectedYear, keyOffset } = stateRef.current;
     const year = YEARS[selectedYear];
-    const item = year && itemForKey(year, key, keyOffset);
+    const item = year && itemForKey(year, key, keyOffset, overview);
     return !!item && item.available && item.kind === "video";
   });
 
@@ -325,7 +325,7 @@ export default function App() {
       keyCount,
       keyCount + 1,
     ];
-    preloadItems(keys.map((key) => itemForKey(year, key, state.keyOffset)));
+    preloadItems(keys.map((key) => itemForKey(year, key, state.keyOffset, midi.connected)));
   }, [year, state.keyOffset, midi.connected]);
 
   // Touche cliquée à la souris : même son qu'au clavier (sauf touche vidéo).
@@ -334,8 +334,8 @@ export default function App() {
     wake(); // clic sur une touche du piano = note jouée
     pointerKey.current = key;
     pointerNote.current = noteForKey(key, midi.connected);
-    if (!isVideoKey(key)) synthNoteOn(pointerNote.current);
-    dispatch({ type: "noteOn", key, time: performance.now() });
+    if (!isVideoKey(key, midi.connected)) synthNoteOn(pointerNote.current);
+    dispatch({ type: "noteOn", key, time: performance.now(), overview: midi.connected });
   }
 
   // Le bouton de la souris peut être relâché n'importe où dans la fenêtre.

@@ -28,8 +28,9 @@ import { DEFAULT_LANG, LANG_MODES, nextLang } from "../i18n.js";
 
 // Le média joué par une touche : on refait le tour si la touche dépasse
 // le nombre de médias (marche aussi pour les touches graves d'un clavier MIDI).
-export function itemForKey(year, key, keyOffset) {
+export function itemForKey(year, key, keyOffset, overview = false) {
   if (!year) return undefined;
+  if (overview) return year.overviewItems?.[key];
   const count = year.items.length;
   if (count === 0) return undefined;
   return year.items[(((key + keyOffset) % count) + count) % count];
@@ -88,11 +89,11 @@ function selectYear(state, index) {
   return addToLog({ ...state, selectedYear: index, keyOffset: 0, playedKeys: new Set() }, cdEntry(index));
 }
 
-function noteOn(state, key, time = performance.now()) {
+function noteOn(state, key, time = performance.now(), overview = false) {
   const pressedKeys = new Set(state.pressedKeys).add(key);
   state = { ...state, lang: nextLang(state.lang, state.langMode) }; // chaque touche change la langue
   const year = YEARS[state.selectedYear];
-  const item = itemForKey(year, key, state.keyOffset);
+  const item = itemForKey(year, key, state.keyOffset, overview);
   const last = state.log[state.log.length - 1];
   // Accord : touche jouée moins de CHORD_MS après la précédente -> même ligne.
   const together = time - state.lastNoteTime < CHORD_MS;
@@ -159,7 +160,7 @@ function removeFailedMedia(state, item) {
 export function archivesReducer(state, action) {
   switch (action.type) {
     case "noteOn":
-      return noteOn(state, action.key, action.time);
+      return noteOn(state, action.key, action.time, action.overview);
     case "noteOff":
       return noteOff(state, action.key);
     case "shiftKeys":

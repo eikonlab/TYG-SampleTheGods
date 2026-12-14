@@ -116,6 +116,10 @@ npm run index:force   # reprobe tous les fichiers
 npm run index:verify  # somme SHA-256 complète (lent, diagnostic/migration)
 npm run medias        # WebP et vignettes, incrémental
 npm run medias:videos # mêmes choses + vidéos H.264 720p fast-start
+npm run audio:clips   # clips sampler M4A/AAC de 10 s, incrémental
+npm run audio:clips -- 2026 # génération d'une seule année
+npm run cache:local -- --output "/Users/partage/Archives local"
+# alias : npm run index:local -- --output "/Users/partage/Archives local"
 ```
 
 `index` dépend de `ffprobe` pour connaître la durée des nouvelles vidéos. S'il n'est
@@ -127,6 +131,13 @@ plus deux métadonnées vidéo. Les décodages restent en cache mémoire pour la
 Pour les segments virtuels de 20 secondes, le lecteur cherche directement le début
 dans le fichier servi par plages, puis s'arrête à la fin et garde la dernière image.
 
+Sur le clavier MIDI Akai, les 76 touches sont un **aperçu de l'année entière**,
+pas une pagination. Si une année contient plus de 76 moments représentatifs, le
+système répartit les choix dans 76 fenêtres chronologiques égales. Une vidéo est
+d'abord réduite à 2–4 extraits représentatifs répartis dans sa durée, afin qu'elle
+ne monopolise pas les touches. Les réglages manuels permettent de modifier ce
+nombre. Les années avec moins de 76 moments gardent les autres touches vides.
+
 Les dérogations éditoriales se mettent dans `media-index.overrides.json`, par chemin
 source exact :
 
@@ -137,6 +148,7 @@ source exact :
     "2026/VIDEO/longue.mov": {
       "exclude": false,
       "posterTime": 42,
+      "overviewMax": 5,
       "segments": [
         { "in": 10, "out": 30, "label": "ouverture", "loop": false },
         { "in": 90, "out": 110, "label": "finale", "loop": true }
@@ -146,5 +158,70 @@ source exact :
 }
 ```
 
+`overviewMax` fixe le nombre maximal d'extraits représentatifs qu'une même vidéo
+peut occuper dans l'aperçu MIDI. Sans réglage, la limite est de 2 pour une vidéo
+de moins de 2 minutes, 3 jusqu'à 20 minutes, puis 4.
+
 Les originaux restent la source de vérité. L'index, les dérivés et les fichiers
 temporaires peuvent être supprimés et reconstruits.
+
+`npm run audio:clips` lit les positions de `src/audio/extraits/<année>.txt`,
+génère un M4A/AAC de 10 secondes par touche dans `src/audio/clips/`, puis écrit
+`.cache/audio-clips-index.json`. Une source ou une position inchangée n'est pas
+réencodée. Relancer la commande reprend après une interruption.
+
+Le sampler utilise d'abord le clip préconverti. Si celui-ci manque, n'est plus
+valide ou ne se décode pas dans le navigateur, il extrait encore la plage depuis
+le WAV/FLAC original.
+
+## Cache local pour débrancher le disque
+
+`npm run cache:local -- --output "/chemin/choisi"` construit un cache de lecture
+autonome à cet emplacement : copies WebP 1600 px, vignettes, vidéos H.264 720p
+fast-start et clips audio M4A. La commande indexe d'abord l'archive, génère les
+versions absentes, puis vérifie qu'aucun média n'est resté sans copie locale avant
+d'activer ce cache.
+
+Le chemin choisi est sauvegardé dans `.cache/local-media-cache.json`. Au prochain
+démarrage, l'application utilise ces fichiers locaux et n'attend plus le disque
+externe. Le script `installation/start-serveur.sh` ne demande le disque que si ce
+cache n'est pas prêt.
+
+Pour intégrer des changements :
+
+1. rebrancher le disque externe ;
+2. relancer exactement la même commande `cache:local -- --output ...` ;
+3. attendre la validation finale, puis débrancher le disque.
+
+La resynchronisation est incrémentale : les dérivés dont la source, la taille, la
+date ou la position audio n'ont pas changé sont conservés. Les originaux du disque
+restent la source de vérité ; le cache local peut être supprimé et reconstruit.
+
+## Installation sur le Mac du kiosque
+
+Copier le modèle de configuration dans le dossier `installation/`, puis adapter
+les chemins :
+
+```
+cp .env.example installation/.env
+```
+
+Le fichier `installation/.env` reste hors Git. Il peut définir notamment :
+
+- `ARCHIVE_MEDIA_DIR` : racine de l'archive externe ;
+- `ARCHIVE_AUDIO_DIR` : racine des dossiers `AUDIO` ;
+- `ARCHIVE_LOCAL_CACHE_DIR` : emplacement autonome sur le Mac ;
+- `TYG_PROJECT_DIR` : racine du projet, si elle n'est pas le parent du dossier
+  `installation/` ;
+- `TYG_URL`, `TYG_CHROME_APP`, `TYG_CHROME_PROFILE` : lancement du kiosque Chrome.
+
+Lanceurs disponibles :
+
+```
+installation/start-serveur.sh       # cache local si prêt, sinon attente du disque
+installation/synchroniser-cache.sh   # replug du disque puis mise à jour incrémentale
+installation/start-chrome.sh        # Chrome kiosque avec URL et profil configurés
+```
+
+Le cache peut ainsi rester sur le Mac et être mis à jour seulement lorsque le
+disque externe est branché.

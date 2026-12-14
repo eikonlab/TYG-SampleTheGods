@@ -39,8 +39,8 @@ export function useMidi(dispatch, isVideoKey = () => false, onActivity = () => {
       const key = data1 - FIRST_MIDI_NOTE;
 
       if (type === 0x90 && data2 > 0) {
-        if (!isVideoKey(key)) synthNoteOn(data1, data2 / 127);
-        dispatch({ type: "noteOn", key, time: performance.now() });
+        if (!isVideoKey(key, true)) synthNoteOn(data1, data2 / 127);
+        dispatch({ type: "noteOn", key, time: performance.now(), overview: true });
       } else if (type === 0x80 || (type === 0x90 && data2 === 0)) {
         onActivity();
         synthNoteOff(data1);

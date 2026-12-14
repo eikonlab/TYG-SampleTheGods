@@ -69,7 +69,7 @@ export default function KeyStrip({ year, keyOffset, pressedKeys, playedKeys, isM
     >
       {keys.map((key) => {
         const name = keyLabel(key, isMidi);
-        const item = itemForKey(year, key, keyOffset);
+        const item = itemForKey(year, key, keyOffset, isMidi);
         const classes = ["key"];
         if (NOTE_NAMES[noteOf(key)].includes("#")) classes.push("is-black");
         if (pressedKeys.has(key)) classes.push("is-pressed");

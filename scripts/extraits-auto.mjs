@@ -15,10 +15,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadProjectEnv } from "./env.mjs";
 
-const ROOT = fileURLToPath(new URL("../src/audio/originaux", import.meta.url));
-const LISTS = fileURLToPath(new URL("../src/audio/extraits", import.meta.url));
-const AUDIO_CACHE = fileURLToPath(new URL("../.cache/audio-index.json", import.meta.url));
+loadProjectEnv();
+
+const ROOT = process.env.ARCHIVE_AUDIO_DIR
+  ? path.resolve(process.env.ARCHIVE_AUDIO_DIR)
+  : fileURLToPath(new URL("../src/audio/originaux", import.meta.url));
+const LISTS = process.env.ARCHIVE_AUDIO_LISTS_DIR
+  ? path.resolve(process.env.ARCHIVE_AUDIO_LISTS_DIR)
+  : fileURLToPath(new URL("../src/audio/extraits", import.meta.url));
+const AUDIO_CACHE = process.env.ARCHIVE_CACHE_DIR
+  ? path.join(path.resolve(process.env.ARCHIVE_CACHE_DIR), "audio-index.json")
+  : fileURLToPath(new URL("../.cache/audio-index.json", import.meta.url));
 const KEYS = 76;
 const CLIP = 10; // secondes jouées par passage (voir synth.js)
 

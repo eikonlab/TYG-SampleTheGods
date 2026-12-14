@@ -20,11 +20,18 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { loadProjectEnv } from "./env.mjs";
+
+loadProjectEnv();
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const IMG_DIR = path.join(ROOT, "src/img");
-const WEB_DIR = path.join(ROOT, "src/img-web");
+const IMG_DIR = process.env.ARCHIVE_MEDIA_DIR
+  ? path.resolve(process.env.ARCHIVE_MEDIA_DIR)
+  : path.join(ROOT, "src/img");
+const WEB_DIR = process.env.ARCHIVE_WEB_DIR
+  ? path.resolve(process.env.ARCHIVE_WEB_DIR)
+  : path.join(ROOT, "src/img-web");
 const OVERRIDES_FILE = path.join(ROOT, "media-index.overrides.json");
 let overrides = { sources: {} };
 try {

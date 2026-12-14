@@ -12,7 +12,11 @@
     "index:verify": "node scripts/media-index.mjs --verify",
     "medias": "node scripts/optimiser-medias.mjs",
     "medias:videos": "node scripts/optimiser-medias.mjs --videos",
-    "extraits": "node scripts/extraits-auto.mjs"
+    "extraits": "node scripts/extraits-auto.mjs",
+    "audio:clips": "node scripts/generer-clips-audio.mjs",
+    "cache:local": "node scripts/cache-local.mjs",
+    "index:local": "node scripts/cache-local.mjs",
+    "cache:ready": "node scripts/cache-local.mjs --ready"
   },
   "dependencies": {
     "react": "^19.3.1",

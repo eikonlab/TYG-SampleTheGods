@@ -23,6 +23,7 @@
 // qui écarte déjà les fichiers vides ou abîmés.
 import FILES from "virtual:archive-files";
 import MEDIA_OVERRIDES from "../../media-index.overrides.json";
+import { MIDI_KEY_COUNT } from "../constants.js";
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v"];
 const UNDATED = "sans-date";
@@ -180,6 +181,42 @@ function createItems(file) {
   return segments;
 }
 
+function overviewItems(items) {
+  const bySource = new Map();
+  for (const item of items) {
+    if (!bySource.has(item.sourcePath)) bySource.set(item.sourcePath, []);
+    bySource.get(item.sourcePath).push(item);
+  }
+
+  const representatives = [];
+  for (const sourceItems of bySource.values()) {
+    if (sourceItems.length === 1 || sourceItems[0].kind !== "video") {
+      representatives.push(...sourceItems);
+      continue;
+    }
+
+    const duration = sourceItems[sourceItems.length - 1].segmentEnd;
+    const automaticCap = duration >= 20 * 60 ? 4 : duration >= 2 * 60 ? 3 : 2;
+    const manualCap = Number(MEDIA_OVERRIDES.sources?.[sourceItems[0].sourcePath]?.overviewMax);
+    const cap = Number.isFinite(manualCap) ? Math.max(1, Math.min(MIDI_KEY_COUNT, manualCap)) : automaticCap;
+    const count = Math.min(cap, sourceItems.length);
+    for (let index = 0; index < count; index++) {
+      const sourceIndex = Math.floor(((index + 0.5) * sourceItems.length) / count);
+      representatives.push({ ...sourceItems[sourceIndex], overview: true });
+    }
+  }
+
+  representatives.sort(
+    (a, b) => a.path.localeCompare(b.path, "fr", { numeric: true }) || a.segmentIndex - b.segmentIndex,
+  );
+  if (representatives.length <= MIDI_KEY_COUNT) return representatives;
+
+  return Array.from({ length: MIDI_KEY_COUNT }, (_, index) => {
+    const sourceIndex = Math.floor(((index + 0.5) * representatives.length) / MIDI_KEY_COUNT);
+    return representatives[sourceIndex];
+  });
+}
+
 function createYears() {
   const groups = new Map();
 
@@ -209,14 +246,18 @@ function createYears() {
   yearNames.sort((a, b) => (a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)));
 
   // Dans une année, l'ordre est celui des dossiers ("01 janvier", "02 fevrier"…).
-  return yearNames.map((yearName) => ({
-    name: yearName,
-    items: groups
+  return yearNames.map((yearName) => {
+    const items = groups
       .get(yearName)
       .sort((a, b) =>
         a.path.localeCompare(b.path, "fr", { numeric: true }) || a.segmentIndex - b.segmentIndex
-      ),
-  }));
+      );
+    return {
+      name: yearName,
+      items,
+      overviewItems: overviewItems(items),
+    };
+  });
 }
 
 export const YEARS = createYears();
