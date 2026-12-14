@@ -86,7 +86,7 @@ const years = new Set([
 
 const IMAGE = new Set(["jpg", "jpeg", "png", "gif", "webp"]);
 const VIDEO = new Set(["mp4", "mov", "m4v"]);
-const AUDIO_FILES = new Set(["wav", "flac"]);
+const AUDIO_FILES = new Set(["wav", "flac", "mp3", "m4a", "aac", "ogg", "opus"]);
 const rows = [];
 
 for (const folder of [...years].sort()) {

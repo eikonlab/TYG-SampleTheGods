@@ -263,6 +263,25 @@ async function cutFlac(ac, url, info, start, duration) {
 /* ---------- Entrée ---------- */
 
 export async function cutClip(ac, url, start, duration) {
+  if (/\.(mp3|m4a|aac|ogg|opus)(?:[?#]|$)/i.test(url)) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const decoded = await ac.decodeAudioData(await response.arrayBuffer());
+    const offset = Math.round(start * decoded.sampleRate);
+    const length = Math.min(
+      decoded.length - offset,
+      Math.round(duration * decoded.sampleRate),
+    );
+    if (length <= 0) throw new Error("passage après la fin du fichier");
+    const clip = ac.createBuffer(decoded.numberOfChannels, length, decoded.sampleRate);
+    for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+      clip.copyToChannel(
+        decoded.getChannelData(channel).subarray(offset, offset + length),
+        channel,
+      );
+    }
+    return clip;
+  }
   let info = headers.get(url);
   if (!info) {
     info = (/\.flac$/i.test(url) ? flacInfo(url) : wavInfo(url)).catch((error) => {

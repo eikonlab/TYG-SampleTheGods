@@ -231,7 +231,7 @@ function archiveFiles() {
       let soundTimer = null;
       let mediaTimer = null;
       const refreshSounds = (file) => {
-        if (!/\/AUDIO\/[^/]*\.(wav|flac)$/i.test(file) || path.basename(file).startsWith(".")) return;
+        if (!/\/AUDIO\/[^/]*\.(wav|flac|mp3|m4a|aac|ogg|opus)$/i.test(file) || path.basename(file).startsWith(".")) return;
         clearTimeout(soundTimer); // plusieurs fichiers copiés d'un coup : une seule mise à jour
         soundTimer = setTimeout(() => {
           buildExtraits();

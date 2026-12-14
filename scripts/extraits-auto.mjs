@@ -14,8 +14,9 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { loadProjectEnv } from "./env.mjs";
+import { findExecutable, loadProjectEnv } from "./env.mjs";
 
 loadProjectEnv();
 
@@ -30,6 +31,7 @@ const AUDIO_CACHE = process.env.ARCHIVE_CACHE_DIR
   : fileURLToPath(new URL("../.cache/audio-index.json", import.meta.url));
 const KEYS = 76;
 const CLIP = 10; // secondes jouées par passage (voir synth.js)
+const FFPROBE = findExecutable("ffprobe");
 
 
 // Durée en secondes d'un .wav (en-tête RIFF) ou d'un .flac (bloc STREAMINFO). null si illisible.
@@ -93,6 +95,24 @@ function duration(file) {
       return length;
     }
   } catch {}
+  if (/\.(mp3|m4a|aac|ogg|opus)$/i.test(file)) {
+    try {
+      const length = Number(execFileSync(FFPROBE, [
+        "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        file,
+      ], { encoding: "utf8" }).trim());
+      if (Number.isFinite(length) && length > 0) {
+        audioDurationCache.files[path.relative(ROOT, file)] = {
+          size: stat.size,
+          mtime: Math.round(stat.mtimeMs),
+          length,
+        };
+        return length;
+      }
+    } catch {}
+  }
   return null;
 }
 
@@ -128,7 +148,7 @@ for (const folder of fs.readdirSync(ROOT).filter((name) => /^\d{4}$/.test(name))
   const audioDir = path.join(ROOT, folder, "AUDIO");
   const sounds = fs.existsSync(audioDir)
     ? fs.readdirSync(audioDir)
-        .filter((name) => !name.startsWith(".") && /\.(wav|flac)$/i.test(name))
+        .filter((name) => !name.startsWith(".") && /\.(wav|flac|mp3|m4a|aac|ogg|opus)$/i.test(name))
         .sort()
         .map((name) => ({ name, length: duration(path.join(audioDir, name)) }))
         .filter((sound) => sound.length > CLIP + 1)
@@ -168,7 +188,7 @@ for (const folder of fs.readdirSync(ROOT).filter((name) => /^\d{4}$/.test(name))
     }
     report.push(`${listName} : ${sounds.length} sons, ${kept.size} passages gardés, ${KEYS - kept.size} refaits`);
   } else {
-    report.push(`${listName} : aucun .wav / .flac dans ${folder}/AUDIO → muet`);
+    report.push(`${listName} : aucun audio compatible dans ${folder}/AUDIO → muet`);
   }
   const text = lines.length ? lines.join("\n") + "\n" : "";
   const before = fs.existsSync(listFile) ? fs.readFileSync(listFile, "utf8") : null;
