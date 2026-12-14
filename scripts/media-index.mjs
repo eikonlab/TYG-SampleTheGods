@@ -19,9 +19,10 @@ const CACHE_DIR = process.env.ARCHIVE_CACHE_DIR
   ? path.resolve(process.env.ARCHIVE_CACHE_DIR)
   : path.join(PROJECT_DIR, ".cache");
 export const INDEX_FILE = path.join(CACHE_DIR, "archive-index.json");
-const SCHEMA = 1;
+const SCHEMA = 2;
 const MEDIA_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "mp4", "mov", "m4v"]);
 const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "m4v"]);
+const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp"]);
 const SCAN_PARALLEL = 24;
 const FFPROBE = findExecutable("ffprobe");
 
@@ -103,13 +104,20 @@ async function digest(file) {
 async function listCandidates(dir, prefix = "", output = []) {
   const entries = await fs.promises.readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
-    if (entry.name.startsWith(".") || entry.name.startsWith("@") || entry.name.startsWith("#")) continue;
+    if (/^[.@#_]/.test(entry.name)) continue;
     const relative = prefix + entry.name;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) await listCandidates(full, relative + "/", output);
     else {
       const extension = entry.name.split(".").pop().toLowerCase();
-      if (MEDIA_EXTENSIONS.has(extension)) output.push({ full, relative, extension });
+      const parts = relative.split("/");
+      const mediaRoot = parts.length > 2 ? parts[1] : null;
+      const allowed =
+        (mediaRoot === "IMG" && IMAGE_EXTENSIONS.has(extension)) ||
+        (mediaRoot === "VIDEO" && VIDEO_EXTENSIONS.has(extension));
+      if (MEDIA_EXTENSIONS.has(extension) && allowed) {
+        output.push({ full, relative, extension });
+      }
     }
   }
   return output;

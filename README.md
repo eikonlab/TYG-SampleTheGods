@@ -193,6 +193,17 @@ dans la frise. Elles ne sont donc plus sélectionnables.
 Les originaux restent la source de vérité. L'index, les dérivés et les fichiers
 temporaires peuvent être supprimés et reconstruits.
 
+Seules les sources rangées dans les dossiers attendus sont indexées :
+
+- `<année>/IMG` pour les images ;
+- `<année>/VIDEO` pour les vidéos ;
+- `<année>/AUDIO` pour les extraits audio.
+
+Les dossiers techniques et de sortie commençant par `.`, `@`, `#` ou `_`
+(notamment `_OUT`) sont ignorés. Relancer `npm run cache:local` supprime du cache
+local les dérivés qui ne sont plus dans cet index ; `--force-videos` n'est pas
+nécessaire pour reprendre le travail.
+
 `npm run audio:clips` lit les positions de `src/audio/extraits/<année>.txt`,
 génère un M4A/AAC de 10 secondes par touche dans `src/audio/clips/`, puis écrit
 `.cache/audio-clips-index.json`. Une source ou une position inchangée n'est pas

@@ -73,10 +73,21 @@ const requireFfmpeg = process.argv.includes("--require-ffmpeg");
 function listFiles(dir, prefix = "") {
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith(".") || entry.name.startsWith("@") || entry.name.startsWith("#")) continue;
+    if (/^[.@#_]/.test(entry.name)) continue;
     const relative = prefix + entry.name;
-    if (entry.isDirectory()) files.push(...listFiles(path.join(dir, entry.name), relative + "/"));
-    else files.push(relative);
+    if (entry.isDirectory()) {
+      files.push(...listFiles(path.join(dir, entry.name), relative + "/"));
+      continue;
+    }
+    const parts = relative.split("/");
+    const mediaRoot = parts.length > 2 ? parts[1] : null;
+    const extension = extOf(relative);
+    if (
+      (mediaRoot === "IMG" && IMAGE_EXT.includes(extension)) ||
+      (mediaRoot === "VIDEO" && VIDEO_EXT.includes(extension))
+    ) {
+      files.push(relative);
+    }
   }
   return files;
 }
