@@ -2,10 +2,42 @@
 
 INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+load_env_file() {
+  local file="$1"
+  local line key value
+  [ -f "$file" ] || return 0
+
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [ -z "$line" ] && continue
+    case "$line" in \#*) continue ;; esac
+    case "$line" in export[[:space:]]*) line="${line#export}" ; line="${line#"${line%%[![:space:]]*}"}" ;; esac
+    case "$line" in
+      *=*) key="${line%%=*}"; value="${line#*=}" ;;
+      *) continue ;;
+    esac
+
+    key="${key%"${key##*[![:space:]]}"}"
+    [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ "$value" == \"*\" && "$value" == *\" ]]; then
+      value="${value:1:${#value}-2}"
+    elif [[ "$value" == \'*\' && "$value" == *\' ]]; then
+      value="${value:1:${#value}-2}"
+    else
+      value="${value%%[[:space:]]#*}"
+    fi
+    value="${value/#\~/$HOME}"
+    value="${value//\$HOME/$HOME}"
+    value="${value//\$\{HOME\}/$HOME}"
+    printf -v "$key" '%s' "$value"
+    export "$key"
+  done < "$file"
+}
+
 if [ -f "$INSTALL_DIR/.env" ]; then
-  set -a
-  . "$INSTALL_DIR/.env"
-  set +a
+  load_env_file "$INSTALL_DIR/.env"
 fi
 
 if [ -n "${TYG_PROJECT_DIR:-}" ] && [ -f "$TYG_PROJECT_DIR/package.json" ]; then
@@ -20,9 +52,7 @@ else
 fi
 
 if [ -f "$PROJECT_DIR/.env" ]; then
-  set -a
-  . "$PROJECT_DIR/.env"
-  set +a
+  load_env_file "$PROJECT_DIR/.env"
 fi
 
 export TYG_PROJECT_DIR="$PROJECT_DIR"
