@@ -101,7 +101,17 @@ async function sync() {
   const output = outputArgument();
   const web = path.join(output, "media-web");
   const audio = path.join(output, "audio-clips");
-  fs.mkdirSync(output, { recursive: true });
+  try {
+    fs.mkdirSync(output, { recursive: true });
+    fs.accessSync(output, fs.constants.W_OK);
+  } catch (error) {
+    throw new Error(
+      `Cache local inaccessible en écriture : ${output}\n` +
+      `Corriger ARCHIVE_LOCAL_CACHE_DIR dans installation/.env, par exemple ` +
+      `"$HOME/installation/TYG-cache".\n` +
+      `Détail : ${error.message}`,
+    );
+  }
 
   console.log(`\n  Cache local : ${output}`);
   console.log("  1/5 index des médias");
@@ -139,12 +149,17 @@ async function sync() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  if (process.argv.includes("--ready")) {
-    const config = readLocalCacheConfig();
-    const ready = !!config && fs.existsSync(config.mediaWeb) && fs.existsSync(config.audioClips);
-    if (!ready) process.exit(1);
-    console.log(config.output);
-  } else {
-    await sync();
+  try {
+    if (process.argv.includes("--ready")) {
+      const config = readLocalCacheConfig();
+      const ready = !!config && fs.existsSync(config.mediaWeb) && fs.existsSync(config.audioClips);
+      if (!ready) process.exit(1);
+      console.log(config.output);
+    } else {
+      await sync();
+    }
+  } catch (error) {
+    console.error(`\n  ! ${error.message}`);
+    process.exitCode = 1;
   }
 }
