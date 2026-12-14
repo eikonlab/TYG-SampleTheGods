@@ -119,6 +119,8 @@ npm run medias:videos # mêmes choses + vidéos H.264 720p fast-start
 npm run audio:clips   # clips sampler M4A/AAC de 10 s, incrémental
 npm run audio:clips -- 2026 # génération d'une seule année
 npm run cache:local -- --output "/Users/partage/Archives local"
+# Remplacer les anciennes vidéos produites par avconvert :
+npm run cache:local -- --force-videos
 # alias : npm run index:local -- --output "/Users/partage/Archives local"
 ```
 

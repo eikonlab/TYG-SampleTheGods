@@ -44,3 +44,23 @@ export function loadProjectEnv(files = ENV_FILES) {
   }
   return process.env;
 }
+
+export function findExecutable(name) {
+  const configured = process.env[`${name.toUpperCase()}_PATH`];
+  const candidates = [
+    configured,
+    ...(process.env.PATH || "").split(path.delimiter).map((dir) => path.join(dir, name)),
+    `/opt/homebrew/bin/${name}`,
+    `/usr/local/bin/${name}`,
+    `/opt/homebrew/opt/ffmpeg/bin/${name}`,
+    `/usr/local/opt/ffmpeg/bin/${name}`,
+  ].filter(Boolean);
+  return candidates.find((candidate) => {
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }) ?? name;
+}

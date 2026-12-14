@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { loadProjectEnv } from "./env.mjs";
+import { findExecutable, loadProjectEnv } from "./env.mjs";
 
 loadProjectEnv();
 
@@ -25,6 +25,7 @@ export const CLIPS_INDEX_FILE = process.env.ARCHIVE_AUDIO_CLIPS_INDEX
   : path.join(ROOT, ".cache/audio-clips-index.json");
 const CLIP_LENGTH = 10;
 const CODEC_SIGNATURE = "aac-48k-stereo-160k-v1";
+const FFMPEG = findExecutable("ffmpeg");
 
 function writeAtomic(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -97,7 +98,7 @@ async function convert(item, previous, force, stats) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const temp = `${target}.${process.pid}.part.m4a`;
   try {
-    await run("ffmpeg", [
+    await run(FFMPEG, [
       "-y", "-v", "error",
       "-ss", String(item.start),
       "-i", source,
@@ -136,7 +137,7 @@ async function convert(item, previous, force, stats) {
 export async function generateAudioClips(options = {}) {
   if (!fs.existsSync(SOURCE_DIR)) throw new Error(`Disque audio introuvable (${SOURCE_DIR})`);
   try {
-    await run("ffmpeg", ["-version"], { maxBuffer: 1024 * 1024 });
+    await run(FFMPEG, ["-version"], { maxBuffer: 1024 * 1024 });
   } catch {
     throw new Error("ffmpeg introuvable : installer ffmpeg avant de générer les clips");
   }

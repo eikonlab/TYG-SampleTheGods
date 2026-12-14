@@ -3,7 +3,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { loadProjectEnv } from "./env.mjs";
+import { findExecutable, loadProjectEnv } from "./env.mjs";
 
 loadProjectEnv();
 
@@ -23,6 +23,7 @@ const SCHEMA = 1;
 const MEDIA_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp", "mp4", "mov", "m4v"]);
 const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "m4v"]);
 const SCAN_PARALLEL = 24;
+const FFPROBE = findExecutable("ffprobe");
 
 function rootIdentity() {
   try {
@@ -77,7 +78,7 @@ async function hasMediaHeader(file) {
 async function probeVideoDuration(file) {
   try {
     const { stdout } = await run(
-      "ffprobe",
+      FFPROBE,
       ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", file],
       { maxBuffer: 64 * 1024 },
     );

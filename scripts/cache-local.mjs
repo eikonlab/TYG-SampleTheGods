@@ -111,7 +111,11 @@ async function sync() {
   await command("scripts/extraits-auto.mjs", [], {});
 
   console.log("  3/5 images, vignettes et vidéos 720p");
-  await command("scripts/optimiser-medias.mjs", ["--videos"], { ARCHIVE_WEB_DIR: web });
+  await command(
+    "scripts/optimiser-medias.mjs",
+    ["--videos", ...(process.argv.includes("--force-videos") ? ["--force-videos"] : [])],
+    { ARCHIVE_WEB_DIR: web },
+  );
 
   console.log("  4/5 clips audio AAC");
   await command("scripts/generer-clips-audio.mjs", [], {

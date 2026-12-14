@@ -20,7 +20,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { loadProjectEnv } from "./env.mjs";
+import { findExecutable, loadProjectEnv } from "./env.mjs";
 
 loadProjectEnv();
 
@@ -56,14 +56,16 @@ const FFMPEG_ARGS = [
   "-movflags", "+faststart", "-f", "mp4",
 ];
 let HAS_FFMPEG = false;
+const FFMPEG = findExecutable("ffmpeg");
 try {
-  await run("ffmpeg", ["-version"]);
+  await run(FFMPEG, ["-version"]);
   HAS_FFMPEG = true;
 } catch {}
 
 const IMAGE_EXT = ["jpg", "jpeg", "png", "gif", "webp"];
 const VIDEO_EXT = ["mp4", "mov", "m4v"];
 const withVideos = process.argv.includes("--videos");
+const forceVideos = process.argv.includes("--force-videos");
 
 function listFiles(dir, prefix = "") {
   const files = [];
@@ -107,14 +109,31 @@ async function convertImage(relative) {
   const thumb = path.join(WEB_DIR, relative + ".thumb.webp");
   if (upToDate(source, full) && upToDate(source, thumb)) return "skip";
 
-  // rotate() : applique l'orientation EXIF (photos de téléphone tournées).
-  const image = sharp(source, { failOn: "none" }).rotate();
-  await writeAtomic(full, (temp) =>
-    image.clone().resize(resize(IMAGE_MAX)).webp({ quality: IMAGE_QUALITY }).toFile(temp)
-  );
-  await writeAtomic(thumb, (temp) =>
-    image.clone().resize(resize(THUMB_MAX)).webp({ quality: THUMB_QUALITY }).toFile(temp)
-  );
+  const convert = async (input) => {
+    const image = sharp(input, { failOn: "none" }).rotate();
+    await writeAtomic(full, (temp) =>
+      image.clone().resize(resize(IMAGE_MAX)).webp({ quality: IMAGE_QUALITY }).toFile(temp)
+    );
+    await writeAtomic(thumb, (temp) =>
+      image.clone().resize(resize(THUMB_MAX)).webp({ quality: THUMB_QUALITY }).toFile(temp)
+    );
+  };
+
+  try {
+    await convert(source);
+  } catch (error) {
+    if (!HAS_FFMPEG) throw error;
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "tyg-image-"));
+    const tempPng = path.join(tempDir, "frame.png");
+    try {
+      await run(FFMPEG, [
+        "-y", "-v", "error", "-i", source, "-frames:v", "1", tempPng,
+      ], { maxBuffer: 16 * 1024 * 1024 });
+      await convert(tempPng);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  }
   return "ok";
 }
 
@@ -137,7 +156,7 @@ async function convertVideo(relative) {
     try {
       const posterTime = Number(overrides.sources?.[relative]?.posterTime) || 0;
       if (HAS_FFMPEG) {
-        await run("ffmpeg", [
+        await run(FFMPEG, [
           "-y", "-v", "error", "-ss", String(posterTime), "-i", source,
           "-frames:v", "1", path.join(tmpDir, "frame.png"),
         ]);
@@ -156,10 +175,10 @@ async function convertVideo(relative) {
     }
   }
 
-  if (withVideos && !upToDate(source, video)) {
+  if (withVideos && (forceVideos || !upToDate(source, video))) {
     await writeAtomic(video, (temp) =>
       HAS_FFMPEG
-        ? run("ffmpeg", ["-y", "-v", "error", "-i", source, ...FFMPEG_ARGS, temp], { maxBuffer: 16 * 1024 * 1024 })
+        ? run(FFMPEG, ["-y", "-v", "error", "-i", source, ...FFMPEG_ARGS, temp], { maxBuffer: 16 * 1024 * 1024 })
         : run("avconvert", ["--source", source, "--preset", VIDEO_PRESET, "--output", temp, "--replace"], {
             maxBuffer: 16 * 1024 * 1024,
           })
@@ -197,7 +216,9 @@ async function main() {
 
   console.log(`\n  ${images.length} photos, ${videos.length} vidéos → ${path.relative(ROOT, WEB_DIR)}/`);
   await pool(images, Math.max(2, os.cpus().length - 2), convertImage, "photos");
-  if (withVideos) console.log(`  vidéos encodées avec ${HAS_FFMPEG ? "ffmpeg (léger)" : "avconvert (lourd : installer ffmpeg)"}`);
+  if (withVideos) {
+    console.log(`  vidéos encodées avec ${HAS_FFMPEG ? `ffmpeg (${FFMPEG})` : "avconvert (lourd : installer ffmpeg)"}`);
+  }
   // Vidéos une par une : l'encodeur utilise déjà tout le processeur.
   await pool(videos, 1, convertVideo, withVideos ? "vidéos" : "vignettes des vidéos");
   if (!withVideos) console.log("  (vidéos non converties : lancer « npm run medias:videos »)");
