@@ -115,6 +115,9 @@ Commandes :
 npm run index         # index incrémental, sans transcodage
 npm run index:force   # reprobe tous les fichiers
 npm run index:verify  # somme SHA-256 complète (lent, diagnostic/migration)
+npm run stats         # état complet image/vidéo/audio par année
+npm run stats:missing # seulement les années incomplètes/exclues
+npm run --silent stats:json # même rapport en JSON pur
 npm run medias        # WebP et vignettes, incrémental
 npm run medias:videos # mêmes choses + vidéos H.264 720p fast-start
 npm run audio:clips   # clips sampler M4A/AAC de 10 s, incrémental
