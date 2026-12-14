@@ -242,7 +242,8 @@ rm ~/.tyg-kiosk-maintenance      # réactive la protection
 
 Le redémarrage après fermeture reste actif même pendant la maintenance. Pour
 modifier le délai de contrôle, définir `TYG_KIOSK_REFOCUS_INTERVAL` dans
-`installation/.env`.
+`installation/.env`. `TYG_KIOSK_REFOCUS_COOLDOWN` limite les réactivations Chrome
+si macOS refuse temporairement le contrôle Automation.
 
 Pour remplacer les anciens scripts programmés au démarrage sur le Mac mini :
 
