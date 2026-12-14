@@ -123,7 +123,11 @@ async function sync() {
   console.log("  3/5 images, vignettes et vidéos 720p");
   await command(
     "scripts/optimiser-medias.mjs",
-    ["--videos", ...(process.argv.includes("--force-videos") ? ["--force-videos"] : [])],
+    [
+      "--videos",
+      "--require-ffmpeg",
+      ...(process.argv.includes("--force-videos") ? ["--force-videos"] : []),
+    ],
     { ARCHIVE_WEB_DIR: web },
   );
 

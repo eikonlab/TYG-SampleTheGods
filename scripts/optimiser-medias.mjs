@@ -66,6 +66,7 @@ const IMAGE_EXT = ["jpg", "jpeg", "png", "gif", "webp"];
 const VIDEO_EXT = ["mp4", "mov", "m4v"];
 const withVideos = process.argv.includes("--videos");
 const forceVideos = process.argv.includes("--force-videos");
+const requireFfmpeg = process.argv.includes("--require-ffmpeg");
 
 function listFiles(dir, prefix = "") {
   const files = [];
@@ -122,13 +123,18 @@ async function convertImage(relative) {
   try {
     await convert(source);
   } catch (error) {
-    if (!HAS_FFMPEG) throw error;
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "tyg-image-"));
     const tempPng = path.join(tempDir, "frame.png");
     try {
-      await run(FFMPEG, [
-        "-y", "-v", "error", "-i", source, "-frames:v", "1", tempPng,
-      ], { maxBuffer: 16 * 1024 * 1024 });
+      if (HAS_FFMPEG) {
+        await run(FFMPEG, [
+          "-y", "-v", "error", "-i", source, "-frames:v", "1", tempPng,
+        ], { maxBuffer: 16 * 1024 * 1024 });
+      } else {
+        await run("sips", ["-s", "format", "png", source, "--out", tempPng], {
+          maxBuffer: 16 * 1024 * 1024,
+        });
+      }
       await convert(tempPng);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -189,6 +195,12 @@ async function convertVideo(relative) {
 }
 
 async function main() {
+  if (requireFfmpeg && !HAS_FFMPEG) {
+    throw new Error(
+      `ffmpeg requis mais introuvable. Vérifier FFMPEG_PATH dans installation/.env ` +
+      `et que le fichier est exécutable. Chemin tenté : ${FFMPEG}`,
+    );
+  }
   const files = listFiles(IMG_DIR);
   const images = files.filter((f) => IMAGE_EXT.includes(extOf(f)));
   const videos = files.filter((f) => VIDEO_EXT.includes(extOf(f)));
