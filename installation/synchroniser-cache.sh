@@ -9,15 +9,14 @@ if ! command -v npm >/dev/null 2>&1 && [ -s "$NVM_DIR/nvm.sh" ]; then
   nvm use default >/dev/null
 fi
 
-SESSION="${TYG_CACHE_SCREEN_SESSION:-tyg-cache}"
 LOG_DIR="${TYG_CACHE_LOG_DIR:-$HOME/Library/Logs}"
 LOG_FILE="$LOG_DIR/TYG-cache.log"
 STATUS_FILE="$LOG_DIR/TYG-cache.status"
+PID_FILE="$LOG_DIR/TYG-cache.pid"
 
 status_job() {
-  echo "Session : $SESSION"
-  if screen -list 2>/dev/null | grep -q "[.]$SESSION"; then
-    echo "État    : en cours"
+  if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    echo "État    : en cours (PID $(cat "$PID_FILE"))"
   else
     echo "État    : arrêté"
   fi
@@ -27,7 +26,8 @@ status_job() {
 
 case "${1:-start}" in
   attach)
-    exec screen -r "$SESSION"
+    echo "Aucune session interactive : suivre le journal avec « $0 tail »."
+    exec tail -f "$LOG_FILE"
     ;;
   status)
     status_job
@@ -37,7 +37,10 @@ case "${1:-start}" in
     exec tail -f "$LOG_FILE"
     ;;
   stop)
-    screen -S "$SESSION" -X quit 2>/dev/null || true
+    if [ -f "$PID_FILE" ]; then
+      kill "$(cat "$PID_FILE")" 2>/dev/null || true
+      rm -f "$PID_FILE"
+    fi
     echo "Conversion arrêtée. Les fichiers complets seront réutilisés au prochain lancement."
     exit 0
     ;;
@@ -49,9 +52,8 @@ case "${1:-start}" in
     ;;
 esac
 
-if screen -list 2>/dev/null | grep -q "[.]$SESSION"; then
+if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "Une synchronisation est déjà en cours."
-  echo "  voir  : $INSTALL_DIR/synchroniser-cache.sh attach"
   echo "  suivre: $INSTALL_DIR/synchroniser-cache.sh tail"
   exit 0
 fi
@@ -76,24 +78,27 @@ cat > "$RUNNER" <<RUNNER
 #!/bin/bash
 set -o pipefail
 cd "$PROJECT_DIR"
-if caffeinate -dimsu npm run cache:local -- $COMMAND_ARGS; then
+caffeinate -dimsu npm run cache:local -- $COMMAND_ARGS &
+child=\$!
+trap 'kill "\$child" 2>/dev/null || true; rm -f "$PID_FILE"' EXIT INT TERM
+wait "\$child"
+code=\$?
+if [ "\$code" -eq 0 ]; then
   printf 'terminée %s\n' "\$(date '+%Y-%m-%d %H:%M:%S')" > "$STATUS_FILE"
 else
-  code=\$?
   printf 'échouée (%s) %s\n' "\$code" "\$(date '+%Y-%m-%d %H:%M:%S')" > "$STATUS_FILE"
   exit "\$code"
 fi
 RUNNER
 chmod 700 "$RUNNER"
 
-screen -dmS "$SESSION" bash -lc \
-  "$RUNNER 2>&1 | tee -a \"$LOG_FILE\""
+nohup "$RUNNER" >> "$LOG_FILE" 2>&1 </dev/null &
+echo $! > "$PID_FILE"
 
-echo "Synchronisation démarrée dans la session screen « $SESSION »."
+echo "Synchronisation démarrée en arrière-plan (PID $(cat "$PID_FILE"))."
 echo "Le Mac restera éveillé et le SSH peut être fermé."
 echo
 echo "  progression : $INSTALL_DIR/synchroniser-cache.sh tail"
-echo "  se connecter: $INSTALL_DIR/synchroniser-cache.sh attach"
 echo "  état        : $INSTALL_DIR/synchroniser-cache.sh status"
 echo "  arrêter     : $INSTALL_DIR/synchroniser-cache.sh stop"
 echo "  journal     : $LOG_FILE"

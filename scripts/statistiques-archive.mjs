@@ -95,13 +95,15 @@ for (const folder of [...years].sort()) {
   const images = files.filter((file) => IMAGE.has(file.path.split(".").pop().toLowerCase()));
   const videos = files.filter((file) => VIDEO.has(file.path.split(".").pop().toLowerCase()));
   const sourceAudio = countFiles(path.join(AUDIO, folder, "AUDIO"), AUDIO_FILES);
+  const audioFolder = fs.existsSync(path.join(AUDIO, folder, "AUDIO"));
   const assignments = countAssignments(path.join(LISTS, `${year}.txt`));
   const generated = Object.values(clips).filter((clip) => clip.year === year).length;
   const missingProxy = files.filter((file) => !file.web || !file.thumb).length;
   const missing = [];
   if (!fs.existsSync(path.join(SOURCE, folder, "IMG"))) missing.push("IMG/");
   if (!fs.existsSync(path.join(SOURCE, folder, "VIDEO"))) missing.push("VIDEO/");
-  if (!fs.existsSync(path.join(AUDIO, folder, "AUDIO"))) missing.push("AUDIO/");
+  if (!audioFolder) missing.push("AUDIO/ absent");
+  else if (!sourceAudio) missing.push("AUDIO vide / muet");
   if (sourceAudio && assignments < 76) missing.push(`${76 - assignments} extraits`);
   if (sourceAudio && generated < assignments) missing.push(`${assignments - generated} clips AAC`);
   if (missingProxy) missing.push(`${missingProxy} dérivés`);

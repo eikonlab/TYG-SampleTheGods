@@ -270,18 +270,18 @@ Le cache peut ainsi rester sur le Mac et être mis à jour seulement lorsque le
 disque externe est branché.
 
 Pour une conversion longue lancée par SSH, `synchroniser-cache.sh` utilise une
-session `screen` détachée et `caffeinate` :
+session processus détaché avec `nohup` et `caffeinate` :
 
 ```
 installation/synchroniser-cache.sh
 installation/synchroniser-cache.sh --force-videos
 installation/synchroniser-cache.sh status
 installation/synchroniser-cache.sh tail
-installation/synchroniser-cache.sh attach
+installation/synchroniser-cache.sh stop
 ```
 
-Dans `screen`, se détacher sans arrêter la conversion avec `Ctrl+A` puis `D`.
-La conversion reste active après la fermeture du SSH. Le journal est
+La conversion reste active après la fermeture du SSH. `tail` affiche la
+progression et peut être quitté avec `Ctrl+C` sans arrêter le travail. Le journal est
 `~/Library/Logs/TYG-cache.log`; son état est dans
 `~/Library/Logs/TYG-cache.status`.
 
