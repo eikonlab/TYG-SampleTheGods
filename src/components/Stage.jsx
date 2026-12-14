@@ -71,6 +71,7 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
     });
 
     return () => {
+      video.pause();
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
@@ -126,7 +127,7 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
             const elapsed = Math.max(0, video.currentTime - item.segmentStart);
             setTime(elapsed);
             if (!item.segmentEnd || video.currentTime < item.segmentEnd - 0.03) return;
-            if (item.segmentLoop) {
+            if (active) {
               video.currentTime = item.segmentStart;
               video.play().catch(() => {});
               return;
@@ -134,7 +135,14 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
             video.pause();
             setEnded(true);
           }}
-          onEnded={() => setEnded(true)}
+          onEnded={(event) => {
+            if (active) {
+              event.currentTarget.currentTime = item.segmentStart || 0;
+              event.currentTarget.play().catch(() => {});
+              return;
+            }
+            setEnded(true);
+          }}
           onError={onFailed}
         />
       ) : (
@@ -243,8 +251,6 @@ function TextEntry({ entry, isLast }) {
 //   asleep          → « Last login… » + « young gods ~ % █ » (sleepSince = date de la veille)
 export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", sleepSince, sleepPrompt, typed = "" }) {
   const t = useT();
-  const lastMedia = [...log].reverse().find((entry) => entry.type === "media");
-  const activeMedia = log[log.length - 1]?.type === "media" ? lastMedia : null;
 
   return (
     <div className="stage">
@@ -256,8 +262,8 @@ export default function Stage({ year, log, started, videoVolume = 1, onMediaFail
             {entry.type === "media" ? (
               <MediaGroup
                 entry={entry}
-                sound={started && entry === activeMedia}
-                active={entry === activeMedia}
+                sound={started}
+                active
                 volume={videoVolume}
                 onMediaFailed={onMediaFailed}
               />

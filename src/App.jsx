@@ -348,7 +348,31 @@ export default function App() {
     }
 
     window.addEventListener("pointerup", handlePointerUp);
-    return () => window.removeEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, []);
+
+  // Si le navigateur perd le focus (ou l'onglet est masqué), un keyup peut ne jamais arriver.
+  // On relâche alors tous les médias et toutes les notes plutôt que de les laisser en boucle.
+  useEffect(() => {
+    function releaseAll() {
+      synthAllNotesOff();
+      dispatch({ type: "releaseAll" });
+      pointerKey.current = -1;
+    }
+    function handleVisibility() {
+      if (document.hidden) releaseAll();
+    }
+
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   // Échap : masque / réaffiche le piano en bas et la ligne du haut.

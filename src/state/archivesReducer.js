@@ -13,6 +13,7 @@ import { DEFAULT_LANG, LANG_MODES, nextLang } from "../i18n.js";
  *   - jouer une touche ajoute « $ show 1998/photo.jpg » puis l'image ;
  *   - plusieurs touches jouées ensemble (accord) : les images apparaissent
  *     en même temps, côte à côte sur la même ligne ;
+ *   - relâcher une touche retire immédiatement son média ; les autres restent ;
  *   - changer d'année ajoute « $ cd 1998/ » ;
  *   - rien ne se superpose : chaque entrée apparaît tout de suite sous la
  *     précédente et le flux remonte (voir Stage.jsx).
@@ -23,7 +24,7 @@ import { DEFAULT_LANG, LANG_MODES, nextLang } from "../i18n.js";
  *     (textKey / errorKey + params : texte traduit, voir i18n.js)
  *   Chaque entrée garde la langue du moment où elle a été écrite (lang) :
  *   une ligne déjà écrite ne change plus de langue ensuite.
- *   { id, type: "media", year, items }   médias affichés (plusieurs = accord)
+ *   { id, type: "media", year, items, triggers } médias tenus et touches qui les ont déclenchés
  */
 
 // Le média joué par une touche : on refait le tour si la touche dépasse
@@ -90,6 +91,8 @@ function selectYear(state, index) {
 }
 
 function noteOn(state, key, time = performance.now(), overview = false) {
+  if (state.pressedKeys.has(key)) return state;
+
   const pressedKeys = new Set(state.pressedKeys).add(key);
   state = { ...state, lang: nextLang(state.lang, state.langMode) }; // chaque touche change la langue
   const year = YEARS[state.selectedYear];
@@ -110,20 +113,45 @@ function noteOn(state, key, time = performance.now(), overview = false) {
     together &&
     last?.type === "media" &&
     last.year === year.name &&
-    last.items.length < CHORD_MAX &&
-    !last.items.includes(item)
+    (last.items.length < CHORD_MAX || last.items.includes(item))
   ) {
-    const group = { ...last, items: [...last.items, item] };
+    const group = {
+      ...last,
+      items: last.items.includes(item) ? last.items : [...last.items, item],
+      triggers: [...(last.triggers ?? []), { key, item }],
+    };
     return { ...next, log: [...state.log.slice(0, -1), group] };
   }
 
-  return addToLog(next, { type: "media", year: year.name, items: [item] });
+  return addToLog(next, { type: "media", year: year.name, items: [item], triggers: [{ key, item }] });
 }
 
 function noteOff(state, key) {
   const pressedKeys = new Set(state.pressedKeys);
   pressedKeys.delete(key);
-  return { ...state, pressedKeys };
+  if (!state.pressedKeys.has(key)) return state;
+
+  const log = state.log
+    .map((entry) => {
+      if (entry.type !== "media") return entry;
+      const triggers = (entry.triggers ?? []).filter((trigger) => trigger.key !== key);
+      if (triggers.length === (entry.triggers?.length ?? 0)) return entry;
+
+      const items = entry.items.filter((item) => triggers.some((trigger) => trigger.item === item));
+      return { ...entry, items, triggers };
+    })
+    .filter((entry) => entry.type !== "media" || entry.items.length > 0);
+
+  return { ...state, pressedKeys, log };
+}
+
+function releaseAll(state) {
+  if (!state.pressedKeys.size) return state;
+  return {
+    ...state,
+    pressedKeys: new Set(),
+    log: state.log.filter((entry) => entry.type !== "media"),
+  };
 }
 
 // z / x : décale les touches de 12 médias pour atteindre ceux au-delà de la 17e.
@@ -142,7 +170,15 @@ function shiftKeys(state, direction) {
 // Un fichier n'a pas pu s'afficher : on le retire du terminal.
 function removeFailedMedia(state, item) {
   const log = state.log
-    .map((entry) => (entry.items?.includes(item) ? { ...entry, items: entry.items.filter((i) => i !== item) } : entry))
+    .map((entry) => (
+      entry.items?.includes(item)
+        ? {
+            ...entry,
+            items: entry.items.filter((candidate) => candidate !== item),
+            triggers: entry.triggers?.filter((trigger) => trigger.item !== item),
+          }
+        : entry
+    ))
     .filter((entry) => !entry.items || entry.items.length > 0);
   return { ...state, log };
 }
@@ -163,6 +199,8 @@ export function archivesReducer(state, action) {
       return noteOn(state, action.key, action.time, action.overview);
     case "noteOff":
       return noteOff(state, action.key);
+    case "releaseAll":
+      return releaseAll(state);
     case "shiftKeys":
       return shiftKeys(state, action.direction);
     case "selectYear":
@@ -179,7 +217,7 @@ export function archivesReducer(state, action) {
     case "mediaFailed":
       return removeFailedMedia(state, action.item);
     case "clearLog":
-      return { ...state, log: [], playedKeys: new Set() };
+      return { ...state, log: [], pressedKeys: new Set(), playedKeys: new Set() };
     case "setLangMode":
       return { ...state, langMode: action.mode, lang: action.mode === "fixed" ? DEFAULT_LANG : state.lang };
     default:

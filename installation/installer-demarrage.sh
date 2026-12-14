@@ -24,7 +24,27 @@ find_old_agents() {
 }
 
 list_agents() {
+  local profile="${TYG_CHROME_PROFILE:-$INSTALL_DIR/chrome-kiosque}"
+  local url="${TYG_URL:-http://127.0.0.1:5173}"
+  local maintenance="${TYG_KIOSK_MAINTENANCE_FILE:-$HOME/.tyg-kiosk-maintenance}"
+
   echo "Projet : $PROJECT_DIR"
+  echo "URL    : $url"
+  if curl --fail --silent --max-time 2 --output /dev/null "$url"; then
+    echo "Serveur: disponible"
+  else
+    echo "Serveur: indisponible"
+  fi
+  if ps -ax -o command= | grep -F -- "--user-data-dir=$profile" | grep -qv grep; then
+    echo "Chrome kiosque : processus présent"
+  else
+    echo "Chrome kiosque : processus absent"
+  fi
+  if [ -e "$maintenance" ]; then
+    echo "Maintenance : ACTIVE ($maintenance)"
+  else
+    echo "Maintenance : inactive"
+  fi
   echo "Anciens lanceurs TYG trouvés :"
   find_old_agents || true
   echo
@@ -85,10 +105,7 @@ write_agent() {
   <key>ProgramArguments</key>
   <array><string>$script</string></array>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key>
-  <dict>
-    <key>SuccessfulExit</key><false/>
-  </dict>
+  <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>5</integer>
   <key>StandardOutPath</key><string>$log.out.log</string>
   <key>StandardErrorPath</key><string>$log.err.log</string>

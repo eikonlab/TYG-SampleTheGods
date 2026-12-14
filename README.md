@@ -39,8 +39,9 @@ src/
 
 ## Jouer
 
-- Tenir une touche (a w s e d f t g y h u j k o l p ;) : révèle un média.
-- Plusieurs touches : les médias se superposent (double exposition).
+- Tenir une touche (a w s e d f t g y h u j k o l p ;) : joue son média.
+  Relâcher la touche arrête immédiatement l'audio ou la vidéo et masque la photo.
+- Plusieurs touches : chaque média reste visible ou en lecture tant que sa touche reste enfoncée.
 - ↑ ↓ ou pitch bend : traverser les années. z / x : médias suivants.
 - Cliquer une fois active le son des vidéos.
 
@@ -152,8 +153,8 @@ source exact :
       "posterTime": 42,
       "overviewMax": 5,
       "segments": [
-        { "in": 10, "out": 30, "label": "ouverture", "loop": false },
-        { "in": 90, "out": 110, "label": "finale", "loop": true }
+        { "in": 10, "out": 30, "label": "ouverture" },
+        { "in": 90, "out": 110, "label": "finale" }
       ]
     }
   }
@@ -162,7 +163,8 @@ source exact :
 
 `overviewMax` fixe le nombre maximal d'extraits représentatifs qu'une même vidéo
 peut occuper dans l'aperçu MIDI. Sans réglage, la limite est de 2 pour une vidéo
-de moins de 2 minutes, 3 jusqu'à 20 minutes, puis 4.
+de moins de 2 minutes, 3 jusqu'à 20 minutes, puis 4. Les segments vidéo repartent
+du début tant que la touche reste appuyée, comme les extraits audio.
 
 Les originaux restent la source de vérité. L'index, les dérivés et les fichiers
 temporaires peuvent être supprimés et reconstruits.
@@ -228,6 +230,19 @@ installation/installer-demarrage.sh # remplace les anciens lanceurs de connexion
 
 Le cache peut ainsi rester sur le Mac et être mis à jour seulement lorsque le
 disque externe est branché.
+
+`start-chrome.sh` est également un superviseur permanent : il relance Chrome
+après un arrêt normal ou un crash et remet Google Chrome au premier plan si une
+autre application prend le focus. Pour une intervention manuelle :
+
+```
+touch ~/.tyg-kiosk-maintenance   # suspend le retour automatique au premier plan
+rm ~/.tyg-kiosk-maintenance      # réactive la protection
+```
+
+Le redémarrage après fermeture reste actif même pendant la maintenance. Pour
+modifier le délai de contrôle, définir `TYG_KIOSK_REFOCUS_INTERVAL` dans
+`installation/.env`.
 
 Pour remplacer les anciens scripts programmés au démarrage sur le Mac mini :
 

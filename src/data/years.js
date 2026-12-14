@@ -130,7 +130,6 @@ function createItem({ path, mtime, web, thumb, duration: sourceDuration = 0, ava
     segmentStart: segment?.start ?? 0,
     segmentEnd: segment?.end ?? 0,
     segmentLabel: segment?.label ?? null,
-    segmentLoop: segment?.loop ?? MEDIA_OVERRIDES.sources?.[path]?.loop === true,
     posterTime: Number.isFinite(Number(posterTime)) ? Number(posterTime) : 0,
     yearName,
     // Copie légère si elle existe (WebP 1600 px / vidéo 720p), sinon l'original.
@@ -162,7 +161,6 @@ function createItems(file) {
         start: Math.max(0, Number(segment.in) || 0),
         end: Math.max(0, Number(segment.out) || 0),
         label: segment.label || null,
-        loop: segment.loop === true,
       }))
       .filter((segment) => segment.end > segment.start)
       .map((segment) => createItem(file, segment));
@@ -175,7 +173,6 @@ function createItems(file) {
       index,
       start,
       end: Math.min(file.duration, start + VIDEO_SEGMENT_SECONDS),
-      loop: override?.loop === true,
     }));
   }
   return segments;
