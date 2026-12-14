@@ -49,9 +49,11 @@ const VIDEO_PRESET = "Preset1280x720"; // secours sans ffmpeg : avconvert (macOS
 // CRF 26 (~1,5-3 Mb/s, 4 à 5 fois plus léger qu'avconvert), désentrelacement des vieilles
 // vidéos, son AAC 128k, « faststart » pour que la lecture démarre avant la fin du téléchargement.
 const VIDEO_CRF = "26";
+const VIDEO_PRESET_FFMPEG = process.env.FFMPEG_VIDEO_PRESET || "veryfast";
+const VIDEO_TIMEOUT_MS = Number(process.env.FFMPEG_VIDEO_TIMEOUT_MS) || 20 * 60 * 1000;
 const FFMPEG_ARGS = [
   "-vf", "yadif=deint=interlaced,scale='if(gt(iw/ih,16/9),min(1280,iw),-2)':'if(gt(iw/ih,16/9),-2,min(720,ih))'",
-  "-c:v", "libx264", "-preset", "slow", "-crf", VIDEO_CRF, "-pix_fmt", "yuv420p",
+  "-c:v", "libx264", "-preset", VIDEO_PRESET_FFMPEG, "-crf", VIDEO_CRF, "-pix_fmt", "yuv420p",
   "-c:a", "aac", "-b:a", "128k", "-ac", "2",
   "-movflags", "+faststart", "-f", "mp4",
 ];
@@ -126,11 +128,16 @@ async function convertImage(relative) {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "tyg-image-"));
     const tempPng = path.join(tempDir, "frame.png");
     try {
+      let converted = false;
       if (HAS_FFMPEG) {
-        await run(FFMPEG, [
-          "-y", "-v", "error", "-i", source, "-frames:v", "1", tempPng,
-        ], { maxBuffer: 16 * 1024 * 1024 });
-      } else {
+        try {
+          await run(FFMPEG, [
+            "-y", "-v", "error", "-i", source, "-frames:v", "1", tempPng,
+          ], { maxBuffer: 16 * 1024 * 1024 });
+          converted = fs.existsSync(tempPng);
+        } catch {}
+      }
+      if (!converted) {
         await run("sips", ["-s", "format", "png", source, "--out", tempPng], {
           maxBuffer: 16 * 1024 * 1024,
         });
@@ -165,7 +172,7 @@ async function convertVideo(relative) {
         await run(FFMPEG, [
           "-y", "-v", "error", "-ss", String(posterTime), "-i", source,
           "-frames:v", "1", path.join(tmpDir, "frame.png"),
-        ]);
+        ], { timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
       } else {
         await run("qlmanage", ["-t", "-s", "480", "-o", tmpDir, source], { timeout: 60_000 });
       }
@@ -182,10 +189,15 @@ async function convertVideo(relative) {
   }
 
   if (withVideos && (forceVideos || !upToDate(source, video))) {
+    process.stdout.write(`\n  encodage : ${relative}\n`);
     await writeAtomic(video, (temp) =>
       HAS_FFMPEG
-        ? run(FFMPEG, ["-y", "-v", "error", "-i", source, ...FFMPEG_ARGS, temp], { maxBuffer: 16 * 1024 * 1024 })
+        ? run(FFMPEG, ["-y", "-v", "error", "-stats", "-i", source, ...FFMPEG_ARGS, temp], {
+            timeout: VIDEO_TIMEOUT_MS,
+            maxBuffer: 64 * 1024 * 1024,
+          })
         : run("avconvert", ["--source", source, "--preset", VIDEO_PRESET, "--output", temp, "--replace"], {
+            timeout: VIDEO_TIMEOUT_MS,
             maxBuffer: 16 * 1024 * 1024,
           })
     );
