@@ -114,9 +114,32 @@ write_agent() {
 PLIST
 
   plutil -lint "$plist" >/dev/null
-  launchctl bootout "gui/$UID_VALUE/$label" 2>/dev/null || true
-  launchctl bootstrap "gui/$UID_VALUE" "$plist"
+  launchctl bootout "gui/$UID_VALUE/$label" 2>/dev/null || \
+    launchctl bootout "gui/$UID_VALUE" "$plist" 2>/dev/null || true
+
+  local attempts=0
+  while launchctl print "gui/$UID_VALUE/$label" >/dev/null 2>&1; do
+    attempts=$((attempts + 1))
+    [ "$attempts" -ge 10 ] && break
+    sleep 0.5
+  done
+
+  local bootstrapped=false
+  for attempts in 1 2 3 4 5; do
+    if launchctl bootstrap "gui/$UID_VALUE" "$plist" 2>/dev/null; then
+      bootstrapped=true
+      break
+    fi
+    sleep 1
+  done
+  if [ "$bootstrapped" != true ]; then
+    echo "Échec du bootstrap de $label. Tentative avec launchctl load…" >&2
+    launchctl enable "gui/$UID_VALUE/$label"
+    launchctl load -w "$plist"
+  fi
+
   launchctl kickstart -k "gui/$UID_VALUE/$label"
+  launchctl print "gui/$UID_VALUE/$label" >/dev/null
 }
 
 write_agent \
