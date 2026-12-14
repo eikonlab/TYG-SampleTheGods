@@ -139,7 +139,8 @@ pas une pagination. Si une année contient plus de 76 moments représentatifs, l
 système répartit les choix dans 76 fenêtres chronologiques égales. Une vidéo est
 d'abord réduite à 2–4 extraits représentatifs répartis dans sa durée, afin qu'elle
 ne monopolise pas les touches. Les réglages manuels permettent de modifier ce
-nombre. Les années avec moins de 76 moments gardent les autres touches vides.
+nombre. Les années avec moins de 76 moments répètent leurs représentants de façon
+régulière afin que les 76 touches restent jouables.
 
 Les dérogations éditoriales se mettent dans `media-index.overrides.json`, par chemin
 source exact :
@@ -165,6 +166,29 @@ source exact :
 peut occuper dans l'aperçu MIDI. Sans réglage, la limite est de 2 pour une vidéo
 de moins de 2 minutes, 3 jusqu'à 20 minutes, puis 4. Les segments vidéo repartent
 du début tant que la touche reste appuyée, comme les extraits audio.
+
+Sur les 76 touches MIDI, une année conservée ne contient jamais de touche vide :
+les représentants sont répartis sur les 76 positions, puis répétés régulièrement
+si l'année en compte moins. La musique reste indépendante : chaque note MIDI peut
+déclencher un extrait audio différent.
+
+La section `years` de `media-index.overrides.json` retire les années trop pauvres.
+Par défaut, une année doit contenir au moins 4 fichiers sources et 1 image. Les
+tableaux `include` et `exclude` permettent d'imposer une exception :
+
+```json
+{
+  "years": {
+    "minimumMedia": 4,
+    "minimumImages": 1,
+    "include": ["1994"],
+    "exclude": ["2002"]
+  }
+}
+```
+
+Les années totalement absentes de l'archive ne sont plus ajoutées comme trous
+dans la frise. Elles ne sont donc plus sélectionnables.
 
 Les originaux restent la source de vérité. L'index, les dérivés et les fichiers
 temporaires peuvent être supprimés et reconstruits.

@@ -1,4 +1,10 @@
 {
   "version": 1,
+  "years": {
+    "minimumMedia": 4,
+    "minimumImages": 1,
+    "include": [],
+    "exclude": []
+  },
   "sources": {}
 }

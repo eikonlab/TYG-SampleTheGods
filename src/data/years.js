@@ -27,7 +27,6 @@ import { MIDI_KEY_COUNT } from "../constants.js";
 
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v"];
 const UNDATED = "sans-date";
-const LAST_YEAR = 2026; // la frise va toujours au moins jusqu'à cette année (vide s'il n'y a rien)
 const VIDEO_SEGMENT_SECONDS = 20;
 
 // Cherche une date dans un texte, ou retourne null.
@@ -206,7 +205,14 @@ function overviewItems(items) {
   representatives.sort(
     (a, b) => a.path.localeCompare(b.path, "fr", { numeric: true }) || a.segmentIndex - b.segmentIndex,
   );
-  if (representatives.length <= MIDI_KEY_COUNT) return representatives;
+  if (!representatives.length) return [];
+
+  if (representatives.length <= MIDI_KEY_COUNT) {
+    return Array.from(
+      { length: MIDI_KEY_COUNT },
+      (_, index) => representatives[index % representatives.length],
+    );
+  }
 
   return Array.from({ length: MIDI_KEY_COUNT }, (_, index) => {
     const sourceIndex = Math.floor(((index + 0.5) * representatives.length) / MIDI_KEY_COUNT);
@@ -216,6 +222,15 @@ function overviewItems(items) {
 
 function createYears() {
   const groups = new Map();
+  const yearPolicy = MEDIA_OVERRIDES.years ?? {};
+  const minimumMedia = Number.isFinite(Number(yearPolicy.minimumMedia))
+    ? Math.max(0, Number(yearPolicy.minimumMedia))
+    : 4;
+  const minimumImages = Number.isFinite(Number(yearPolicy.minimumImages))
+    ? Math.max(0, Number(yearPolicy.minimumImages))
+    : 1;
+  const includedYears = new Set((yearPolicy.include ?? []).map(String));
+  const excludedYears = new Set((yearPolicy.exclude ?? []).map(String));
 
   for (const file of FILES) {
     if (failedKeys.has(fileKey(file.path, file.mtime))) continue;
@@ -225,22 +240,22 @@ function createYears() {
     }
   }
 
-  // "sans-date" en premier, puis les années dans l'ordre.
-  const yearNames = [...groups.keys()].sort((a, b) =>
-    a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)
-  );
-
-  // Les années sans aucun fichier entre la première et la dernière sont ajoutées
-  // (vides) pour que la frise du temps soit continue : 1985, 1986, 1987… jusqu'à LAST_YEAR.
-  const numeric = yearNames.filter((name) => name !== UNDATED).map(Number);
-  const firstYear = numeric.length > 0 ? Math.min(...numeric) : LAST_YEAR;
-  for (let year = firstYear; year <= Math.max(LAST_YEAR, ...numeric); year++) {
-    if (!groups.has(String(year))) {
-      groups.set(String(year), []);
-      yearNames.push(String(year));
-    }
+  const omittedYears = new Set(excludedYears);
+  for (const [yearName, items] of groups) {
+    if (yearName === UNDATED || includedYears.has(yearName) || excludedYears.has(yearName)) continue;
+    const sources = new Set(items.map((item) => item.sourcePath));
+    const images = new Set(
+      items.filter((item) => item.kind === "image").map((item) => item.sourcePath),
+    );
+    if (sources.size < minimumMedia || images.size < minimumImages) omittedYears.add(yearName);
   }
-  yearNames.sort((a, b) => (a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)));
+
+  // "sans-date" en premier, puis les années jouables dans l'ordre.
+  const yearNames = [...groups.keys()]
+    .filter((yearName) => !omittedYears.has(yearName))
+    .sort((a, b) =>
+    a === UNDATED ? -1 : b === UNDATED ? 1 : a.localeCompare(b)
+    );
 
   // Dans une année, l'ordre est celui des dossiers ("01 janvier", "02 fevrier"…).
   return yearNames.map((yearName) => {
