@@ -6,3 +6,4 @@ src/audio/clips/
 src/img-web/
 .env
 installation/.env
+installation/.run-cache-local.sh

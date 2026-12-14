@@ -269,6 +269,22 @@ installation/installer-demarrage.sh # remplace les anciens lanceurs de connexion
 Le cache peut ainsi rester sur le Mac et être mis à jour seulement lorsque le
 disque externe est branché.
 
+Pour une conversion longue lancée par SSH, `synchroniser-cache.sh` utilise une
+session `screen` détachée et `caffeinate` :
+
+```
+installation/synchroniser-cache.sh
+installation/synchroniser-cache.sh --force-videos
+installation/synchroniser-cache.sh status
+installation/synchroniser-cache.sh tail
+installation/synchroniser-cache.sh attach
+```
+
+Dans `screen`, se détacher sans arrêter la conversion avec `Ctrl+A` puis `D`.
+La conversion reste active après la fermeture du SSH. Le journal est
+`~/Library/Logs/TYG-cache.log`; son état est dans
+`~/Library/Logs/TYG-cache.status`.
+
 `start-chrome.sh` est également un superviseur permanent : il relance Chrome
 après un arrêt normal ou un crash et remet Google Chrome au premier plan si une
 autre application prend le focus. Pour une intervention manuelle :
