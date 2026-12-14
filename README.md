@@ -221,7 +221,26 @@ Lanceurs disponibles :
 installation/start-serveur.sh       # cache local si prêt, sinon attente du disque
 installation/synchroniser-cache.sh   # replug du disque puis mise à jour incrémentale
 installation/start-chrome.sh        # Chrome kiosque avec URL et profil configurés
+installation/installer-demarrage.sh # remplace les anciens lanceurs de connexion
 ```
 
 Le cache peut ainsi rester sur le Mac et être mis à jour seulement lorsque le
 disque externe est branché.
+
+Pour remplacer les anciens scripts programmés au démarrage sur le Mac mini :
+
+```
+installation/installer-demarrage.sh --list
+installation/installer-demarrage.sh --dry-run
+installation/installer-demarrage.sh
+```
+
+L'installateur repère les LaunchAgents contenant `start-serveur`,
+`start-chrome`, `TYG-SampleTheGods` ou `TYG-eikon`, les décharge, les sauvegarde
+dans `~/Library/LaunchAgents/TYG-old/`, puis installe
+`com.eikonlab.tyg.server` et `com.eikonlab.tyg.chrome`.
+
+Ces commandes doivent être exécutées dans la session utilisateur du Mac mini
+(`eikonlab_installation`), car un LaunchAgent et sa base launchd appartiennent à
+cette session. Les fichiers de logs sont dans `~/Library/Logs/TYG-server.*.log`
+et `~/Library/Logs/TYG-chrome.*.log`.
