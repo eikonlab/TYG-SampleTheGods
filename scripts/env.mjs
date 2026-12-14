@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export const PROJECT_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -47,6 +48,18 @@ export function loadProjectEnv(files = ENV_FILES) {
 
 export function findExecutable(name) {
   const configured = process.env[`${name.toUpperCase()}_PATH`];
+  let brewPrefix = null;
+  if (name === "ffmpeg" || name === "ffprobe") {
+    for (const brew of ["brew", "/opt/homebrew/bin/brew", "/usr/local/bin/brew"]) {
+      try {
+        brewPrefix = execFileSync(brew, ["--prefix", "ffmpeg"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        }).trim();
+        break;
+      } catch {}
+    }
+  }
   const candidates = [
     configured,
     ...(process.env.PATH || "").split(path.delimiter).map((dir) => path.join(dir, name)),
@@ -54,6 +67,7 @@ export function findExecutable(name) {
     `/usr/local/bin/${name}`,
     `/opt/homebrew/opt/ffmpeg/bin/${name}`,
     `/usr/local/opt/ffmpeg/bin/${name}`,
+    ...(brewPrefix ? [path.join(brewPrefix, "bin", name)] : []),
   ].filter(Boolean);
   return candidates.find((candidate) => {
     try {
