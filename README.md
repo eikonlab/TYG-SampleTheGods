@@ -40,7 +40,7 @@ src/
 ## Jouer
 
 - Tenir une touche (a w s e d f t g y h u j k o l p ;) : joue son média.
-  Relâcher la touche arrête immédiatement l'audio ou la vidéo et masque la photo.
+  Relâcher la touche arrête immédiatement l'audio ou la vidéo ; l'archive reste dans le flux.
 - Plusieurs touches : chaque média reste visible ou en lecture tant que sa touche reste enfoncée.
 - ↑ ↓ ou pitch bend : traverser les années. z / x : médias suivants.
 - Cliquer une fois active le son des vidéos.

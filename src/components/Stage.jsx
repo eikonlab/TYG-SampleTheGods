@@ -92,7 +92,7 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
   let footer;
   if (item.kind === "video") {
     const filled = duration ? Math.round((10 * Math.min(time, duration)) / duration) : 0;
-    footer = `${ended ? "[]" : ">"} ${formatTime(time)}/${formatTime(duration)} [${"#".repeat(filled)}${".".repeat(10 - filled)}]`;
+    footer = `${ended || !active ? "[]" : ">"} ${formatTime(time)}/${formatTime(duration)} [${"#".repeat(filled)}${".".repeat(10 - filled)}]`;
   } else {
     footer = mediaDate(item) || toAscii(item.name);
   }
@@ -103,7 +103,7 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
         <video
           className="term-img"
           style={{ aspectRatio: aspect }}
-          src={active ? item.src : undefined}
+          src={item.src}
           poster={item.thumb ?? undefined}
           preload={active ? "metadata" : "none"}
           autoPlay={active}
@@ -165,8 +165,9 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
 }
 
 // Une ligne de médias (1 média, ou plusieurs pour un accord).
-function MediaGroup({ entry, sound, volume, active, onMediaFailed }) {
+function MediaGroup({ entry, sound, volume, onMediaFailed }) {
   const { items, year } = entry;
+  const activeItems = new Set((entry.triggers ?? []).map((trigger) => trigger.item));
   // Rapport largeur/hauteur de chaque média, corrigé quand le fichier est chargé.
   const [aspects, setAspects] = useState({});
   const aspectOf = (item) => aspects[item.id] ?? item.width / item.height;
@@ -197,7 +198,7 @@ function MediaGroup({ entry, sound, volume, active, onMediaFailed }) {
             aspect={aspectOf(item)}
             sound={sound}
             volume={volume}
-            active={active}
+            active={activeItems.has(item)}
             onAspect={(value) => setAspects((current) => ({ ...current, [item.id]: value }))}
             onFailed={() => {
               forgetItem(item); // ne plus le compter ni le proposer
@@ -263,7 +264,6 @@ export default function Stage({ year, log, started, videoVolume = 1, onMediaFail
               <MediaGroup
                 entry={entry}
                 sound={started}
-                active
                 volume={videoVolume}
                 onMediaFailed={onMediaFailed}
               />

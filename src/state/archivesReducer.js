@@ -13,7 +13,7 @@ import { DEFAULT_LANG, LANG_MODES, nextLang } from "../i18n.js";
  *   - jouer une touche ajoute « $ show 1998/photo.jpg » puis l'image ;
  *   - plusieurs touches jouées ensemble (accord) : les images apparaissent
  *     en même temps, côte à côte sur la même ligne ;
- *   - relâcher une touche retire immédiatement son média ; les autres restent ;
+ *   - relâcher une touche arrête son média, qui reste ensuite dans l'historique ;
  *   - changer d'année ajoute « $ cd 1998/ » ;
  *   - rien ne se superpose : chaque entrée apparaît tout de suite sous la
  *     précédente et le flux remonte (voir Stage.jsx).
@@ -131,16 +131,11 @@ function noteOff(state, key) {
   pressedKeys.delete(key);
   if (!state.pressedKeys.has(key)) return state;
 
-  const log = state.log
-    .map((entry) => {
-      if (entry.type !== "media") return entry;
-      const triggers = (entry.triggers ?? []).filter((trigger) => trigger.key !== key);
-      if (triggers.length === (entry.triggers?.length ?? 0)) return entry;
-
-      const items = entry.items.filter((item) => triggers.some((trigger) => trigger.item === item));
-      return { ...entry, items, triggers };
-    })
-    .filter((entry) => entry.type !== "media" || entry.items.length > 0);
+  const log = state.log.map((entry) => {
+    if (entry.type !== "media") return entry;
+    const triggers = (entry.triggers ?? []).filter((trigger) => trigger.key !== key);
+    return triggers.length === (entry.triggers?.length ?? 0) ? entry : { ...entry, triggers };
+  });
 
   return { ...state, pressedKeys, log };
 }
@@ -150,7 +145,9 @@ function releaseAll(state) {
   return {
     ...state,
     pressedKeys: new Set(),
-    log: state.log.filter((entry) => entry.type !== "media"),
+    log: state.log.map((entry) => (
+      entry.type === "media" ? { ...entry, triggers: [] } : entry
+    )),
   };
 }
 
