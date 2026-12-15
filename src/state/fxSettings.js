@@ -104,6 +104,10 @@ export function effectValue(settings, id) {
 export function effectCssVars(settings) {
   const vars = {};
   for (const { id } of EFFECTS) vars[`--fx-${id}`] = effectValue(settings, id);
-  vars["--fx-destroy"] = wreckLevel(settings).toFixed(3);
+  const destroy = wreckLevel(settings);
+  vars["--fx-destroy"] = destroy.toFixed(3);
+  vars["--media-wobble"] = (
+    0.15 * Math.min(1, Math.max(0, (destroy - 0.4) / (WRECK_STRENGTH - 0.4)))
+  ).toFixed(3);
   return vars;
 }

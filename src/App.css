@@ -365,14 +365,14 @@ button {
 
 @keyframes appear-steady {
   0%   { clip-path: inset(0 0 100% 0); transform: translateX(0%); animation-timing-function: steps(1, end); }
-  11%  { clip-path: inset(0 0 86% 0); transform: translateX(-3%); animation-timing-function: steps(1, end); }
-  22%  { clip-path: inset(0 0 74% 0); transform: translateX(4%); animation-timing-function: steps(1, end); }
-  33%  { clip-path: inset(0 0 61% 0); transform: translateX(-1.5%); animation-timing-function: steps(1, end); }
-  44%  { clip-path: inset(0 0 48% 0); transform: translateX(2.5%); animation-timing-function: steps(1, end); }
-  56%  { clip-path: inset(0 0 36% 0); transform: translateX(-4%); animation-timing-function: steps(1, end); }
-  67%  { clip-path: inset(0 0 24% 0); transform: translateX(1.5%); animation-timing-function: steps(1, end); }
-  78%  { clip-path: inset(0 0 13% 0); transform: translateX(-2%); animation-timing-function: steps(1, end); }
-  89%  { clip-path: inset(0 0 4% 0); transform: translateX(0.5%); animation-timing-function: steps(1, end); }
+  11%  { clip-path: inset(0 0 86% 0); transform: translateX(calc(-3% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  22%  { clip-path: inset(0 0 74% 0); transform: translateX(calc(4% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  33%  { clip-path: inset(0 0 61% 0); transform: translateX(calc(-1.5% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  44%  { clip-path: inset(0 0 48% 0); transform: translateX(calc(2.5% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  56%  { clip-path: inset(0 0 36% 0); transform: translateX(calc(-4% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  67%  { clip-path: inset(0 0 24% 0); transform: translateX(calc(1.5% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  78%  { clip-path: inset(0 0 13% 0); transform: translateX(calc(-2% * var(--media-wobble))); animation-timing-function: steps(1, end); }
+  89%  { clip-path: inset(0 0 4% 0); transform: translateX(calc(0.5% * var(--media-wobble))); animation-timing-function: steps(1, end); }
   100% { clip-path: inset(0); transform: none; }
 }
 
@@ -440,6 +440,26 @@ button {
   82%  { clip-path: inset(0 0 12% 0); transform: translateX(-1%); animation-timing-function: steps(1, end); }
   90%  { clip-path: inset(0 0 5% 0); transform: translateX(1%); animation-timing-function: steps(1, end); }
   100% { clip-path: inset(0); transform: none; }
+}
+
+@keyframes appear-soft {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    transform: translateX(calc(-0.8% * var(--media-wobble)));
+  }
+  45% {
+    clip-path: inset(0 0 40% 0);
+    transform: translateX(calc(0.6% * var(--media-wobble)));
+  }
+  100% {
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+
+.term-box > img.term-img[class*="appear-"] {
+  animation-name: appear-soft;
+  animation-duration: 0.24s;
 }
 
 @media (prefers-reduced-motion: reduce) {

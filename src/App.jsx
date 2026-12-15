@@ -672,7 +672,10 @@ export default function App() {
   useEffect(() => {
     if (shownMedia.current === mediaSignature) return;
     shownMedia.current = mediaSignature;
-    bumpShake(1); // +1 touche
+    // L'apparition d'un média reste stable ; seul le maximum de destruction ajoute
+    // un très léger impact écran.
+    const destroy = fxRef.current.destroy;
+    if (destroy >= 0.999) bumpShake(0.12);
   }, [mediaSignature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Destruction au-dessus du normal : effets fixes (couleurs, neige, écart RGB au repos).

@@ -23,8 +23,8 @@ import { figlet } from "./figlet.js";
  * la même ligne, à la même hauteur, qui se partagent la largeur.
  */
 
-// Chargements « bugués » des images, toujours de haut en bas (animations appear-… dans
-// App.css) : un au hasard par image, jamais deux fois le même d'affilée.
+// Variantes visuelles de chargement. App.css les réduit à une révélation stable
+// en fonctionnement normal, avec un mouvement infime à destruction maximale.
 const APPEARS = ["steady", "stall", "rewind", "chunks", "flash", "jerky"];
 let lastAppear = "";
 function randomAppear() {
