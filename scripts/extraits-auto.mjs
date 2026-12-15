@@ -5,7 +5,8 @@
  * (all-years/0000/AUDIO pour « sans-date »). Pour chaque année, src/audio/extraits/<année>.txt
  * reçoit 76 passages (une touche = un passage de 10 s) :
  *   - les lignes déjà correctes (fichier présent dans <année>/AUDIO, moment dans le fichier)
- *     sont gardées telles quelles : un son choisi à la main n'est pas écrasé ;
+ *     sont gardées autant que possible ; si de nouveaux fichiers ne sont représentés
+ *     par aucune touche, les lignes en excès sont rééquilibrées entre tous les sons ;
  *   - les autres sont remplacées par des passages pris dans les .wav / .flac de l'année,
  *     répartis sur tous les fichiers et à des moments différents.
  * Année sans .wav / .flac dans son dossier AUDIO : fichier vidé, touches muettes.
@@ -162,29 +163,74 @@ for (const folder of fs.readdirSync(ROOT).filter((name) => /^\d{4}$/.test(name))
     for (const line of fs.readFileSync(listFile, "utf8").split("\n")) {
       const [number, file, time] = line.split("|").map((part) => part.trim());
       if (!number || !file || !time) continue;
+      const key = Number(number);
+      if (!Number.isInteger(key) || key < 1 || key > KEYS) continue;
       const [year, sub, ...rest] = file.split("/");
       const name = rest.join("/");
       if (year === folder && sub === "AUDIO" && lengths.has(name) && toSeconds(time) + CLIP <= lengths.get(name)) {
-        kept.set(Number(number), `${number} | ${file} | ${time}`);
+        kept.set(key, {
+          line: `${number} | ${file} | ${time}`,
+          name,
+        });
       }
     }
   }
 
   const lines = [];
   if (sounds.length) {
-    let filled = 0;
+    const retainedCounts = new Map(sounds.map((sound) => [sound.name, 0]));
+    for (const entry of kept.values()) {
+      retainedCounts.set(entry.name, retainedCounts.get(entry.name) + 1);
+    }
+
+    const unrepresented = sounds.some((sound) => retainedCounts.get(sound.name) === 0);
+    const quota = Math.floor(KEYS / sounds.length);
+    const extra = KEYS % sounds.length;
+    const targets = new Map(
+      sounds.map((sound, index) => [sound.name, quota + (index < extra ? 1 : 0)]),
+    );
+
+    // Une liste générée avant l'arrivée de nouveaux fichiers peut contenir 76 lignes
+    // valides pour un seul son. Libérer d'abord les places en excès permet aux nouveaux
+    // fichiers d'entrer dans la répartition, même sans ligne invalide.
+    if (unrepresented) {
+      for (const sound of sounds) {
+        const excess = retainedCounts.get(sound.name) - targets.get(sound.name);
+        if (excess <= 0) continue;
+        const removable = [...kept.entries()]
+          .filter(([, entry]) => entry.name === sound.name)
+          .sort(([a], [b]) => {
+            const aIdeal = sounds[(a - 1) % sounds.length].name;
+            const bIdeal = sounds[(b - 1) % sounds.length].name;
+            return Number(aIdeal === sound.name) - Number(bIdeal === sound.name) || a - b;
+          })
+          .slice(0, excess);
+        for (const [key] of removable) kept.delete(key);
+        retainedCounts.set(sound.name, targets.get(sound.name));
+      }
+    }
+
+    const assignedCounts = new Map(retainedCounts);
     for (let key = 1; key <= KEYS; key++) {
       if (kept.has(key)) {
-        lines.push(kept.get(key));
+        lines.push(kept.get(key).line);
         continue;
       }
-      // Fichiers pris à tour de rôle ; moment qui avance dans le fichier à chaque passage.
-      const sound = sounds[filled % sounds.length];
-      const round = Math.floor(filled / sounds.length);
+
+      const ideal = sounds[(key - 1) % sounds.length];
+      const available = sounds.filter((sound) => assignedCounts.get(sound.name) < targets.get(sound.name));
+      const sound = available.includes(ideal)
+        ? ideal
+        : available.sort((a, b) => {
+            const aDeficit = targets.get(a.name) - assignedCounts.get(a.name);
+            const bDeficit = targets.get(b.name) - assignedCounts.get(b.name);
+            return bDeficit - aDeficit;
+          })[0] ?? sounds[(key - 1) % sounds.length];
+      assignedCounts.set(sound.name, assignedCounts.get(sound.name) + 1);
+      const round = Math.floor((key - 1) / sounds.length);
       const usable = sound.length - CLIP;
       const start = (usable * ((0.2 + round * 0.618) % 1)) | 0;
       lines.push(`${String(key).padStart(2, "0")} | ${folder}/AUDIO/${sound.name} | ${toTime(start)}`);
-      filled++;
     }
     report.push(`${listName} : ${sounds.length} sons, ${kept.size} passages gardés, ${KEYS - kept.size} refaits`);
   } else {
