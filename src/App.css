@@ -563,7 +563,8 @@ button {
   list-style: none;
   /* décale la liste pour que l'année n° --selected soit centrée */
   transform: translateY(calc(-1 * (var(--selected) + 0.5) * 100cqh * var(--zoom) / var(--count)));
-  /* pas de transition : la frise saute d'un coup, le trait jaune reste fixe au milieu */
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .timeline-years li {
@@ -627,6 +628,12 @@ button {
   opacity: 1;
   background: var(--background); /* masque les années voisines qu'il recouvre */
   padding: 2px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline-years {
+    transition: none;
+  }
 }
 
 /* Légende */
