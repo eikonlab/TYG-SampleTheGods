@@ -1,19 +1,19 @@
 import { useEffect, useRef } from "react";
-import { KEYBOARD_BASE_NOTE, KEY_NAMES, NOTE_NAMES } from "../constants.js";
+import { FIRST_MIDI_NOTE, KEYBOARD_BASE_NOTE, KEY_NAMES, NOTE_NAMES } from "../constants.js";
 import { getSamplerStatus } from "../audio/synth.js";
 import { useT } from "../i18n.js";
 import { toAscii } from "./format.js";
 
 /*
- * SamplerHud.jsx — CE QUE JOUE LE SAMPLER (toujours visible, en bas à droite)
+ * SamplerHud.jsx — CE QUE JOUE LE SAMPLER (au-dessus du piano)
  * ------------------------------------------------------------
  * À chaque image (sans passer par React, pour rester fluide) :
- *   1. le cadre en bas à droite liste les extraits qui sonnent :
+ *   1. le cadre au-dessus du piano liste les extraits qui sonnent :
  *        a  C4  #25 1987  [#######.......]  3.2/10.0s  x2
- *        touche, note, n° d'extrait, année, barre de lecture, temps, nombre de boucles
- *      « chargement » = l'extrait n'est pas encore prêt ; « introuvable » = fichier absent.
+ *        touche, note, n° d'extrait, année, nom source, barre, temps et boucles
+ *      « chargement » = l'extrait n'est pas encore prêt ; « source inaccessible » = échec réel.
  *      En haut, le vu-mètre du sampler.
- *   2. les touches de la bande du bas qui sonnent s'allument, avec leur barre de lecture ;
+ *   2. les touches du piano qui sonnent s'allument et la progression alimente le média ;
  *   3. la variable CSS --sound-level (0 → 1) est posée sur <main> (niveau du son).
  * Quand une note s'arrête, sa ligne disparaît du cadre (le cadre, lui, reste visible).
  */
@@ -39,12 +39,13 @@ function bar(fraction, width) {
 
 function line(voice, isMidi, t) {
   const head = `${keyLetter(voice.note, isMidi).padEnd(2)}${noteName(voice.note).padEnd(4)} #${String(voice.clip).padStart(2, "0")} ${voice.year}`;
-  if (voice.status === "loading") return `${head}  ${toAscii(t("samplerLoading"))}`;
-  if (voice.status === "error") return `${head}  ${toAscii(t("samplerError"))}`;
+  if (voice.status === "loading") return `${head}  ${voice.filename || ""}  ${toAscii(t("samplerLoading"))}`;
+  if (voice.status === "error") return `${head}  ${voice.filename || ""}  ${toAscii(t("samplerError"))}`;
   const time = `${(voice.elapsed % voice.duration).toFixed(1)}/${voice.duration.toFixed(1)}s`;
   const loops = voice.loops > 0 ? `  x${voice.loops + 1}` : "";
   const tail = voice.status === "release" ? "  ~" : "";
-  return `${head}  [${bar(voice.progress, BAR)}]  ${time.padStart(9)}${loops}${tail}`;
+  const filename = voice.filename || t("samplerIdle");
+  return `${head}  ${filename} @${voice.start ?? 0}s  [${bar(voice.progress, BAR)}]  ${time.padStart(9)}${loops}${tail}`;
 }
 
 export default function SamplerHud({ targetRef, isMidi, low }) {
@@ -78,25 +79,48 @@ export default function SamplerHud({ targetRef, isMidi, low }) {
       // 2. Touches de la bande du bas.
       const nowLit = new Map();
       for (const voice of status.voices) {
-        const key = document.querySelector(`.key[data-note="${voice.note}"]`);
+        const key = document.querySelector(`.piano-key[data-note="${voice.note}"]`);
         if (!key) continue;
-        nowLit.set(voice.note, key);
         key.classList.add("is-sounding");
         key.classList.toggle("is-loading", voice.status === "loading");
         key.classList.toggle("is-error", voice.status === "error");
         key.style.setProperty("--progress", voice.progress.toFixed(3));
         key.style.setProperty("--fade", voice.fade.toFixed(3));
-        const clip = key.querySelector(".key-clip");
-        const label = voice.status === "loading" ? "..." : voice.status === "error" ? "x" : String(voice.clip).padStart(2, "0");
-        if (clip && clip.textContent !== label) clip.textContent = label;
+        const pianoKey = isMidiRef.current
+          ? voice.note - FIRST_MIDI_NOTE
+          : voice.note - KEYBOARD_BASE_NOTE;
+        const media = document.querySelector(
+          `.term-box.is-active[data-media-key="${pianoKey}"][data-media-kind="image"]`,
+        );
+        nowLit.set(voice.note, { key, media });
+        if (media) {
+          media.style.setProperty("--media-progress", voice.progress.toFixed(3));
+          media.classList.toggle("is-media-loading", voice.status === "loading");
+          media.classList.toggle("is-media-error", voice.status === "error");
+          const source = media.querySelector(".media-source-line");
+          const status = voice.status === "loading"
+            ? "AUDIO  chargement…"
+            : voice.status === "error"
+              ? "AUDIO  source inaccessible"
+              : `AUDIO  ${voice.filename}  [${voice.progress.toFixed(2)}]`;
+          if (source) {
+            source.textContent = status;
+            source.title = voice.source || "";
+          }
+        }
       }
-      for (const [note, key] of lit) {
-        if (nowLit.get(note) === key) continue;
+      for (const [note, previous] of lit) {
+        if (nowLit.has(note)) continue;
+        const { key, media } = previous;
         key.classList.remove("is-sounding", "is-loading", "is-error");
         key.style.removeProperty("--progress");
         key.style.removeProperty("--fade");
-        const clip = key.querySelector(".key-clip");
-        if (clip) clip.textContent = "";
+        if (media) {
+          media.style.removeProperty("--media-progress");
+          media.classList.remove("is-media-loading", "is-media-error");
+          const source = media.querySelector(".media-source-line");
+          if (source) source.textContent = "AUDIO  —";
+        }
       }
       lit = nowLit;
 
@@ -108,14 +132,21 @@ export default function SamplerHud({ targetRef, isMidi, low }) {
       if (textRef.current) {
         const head = status.blocked
           ? toAscii(tRef.current("samplerBlocked"))
-          : `SAMPLE THE GODS [${bar(level, METER)}]`;
+          : `NOW PLAYING [${bar(level, METER)}]`;
+        const visibleVoices = status.voices.slice(0, 6);
+        const overflow = status.voices.length - visibleVoices.length;
         const body = status.voices.length
-          ? status.voices.map((voice) => line(voice, isMidiRef.current, tRef.current)).join("\n")
+          ? `${visibleVoices.map((voice) => line(voice, isMidiRef.current, tRef.current)).join("\n")}` +
+            (overflow > 0 ? `\n+${overflow} voix` : "")
           : toAscii(tRef.current("samplerIdle"));
         textRef.current.classList.toggle("is-idle", status.voices.length === 0);
         const text = `${head}\n${body}`;
         if (text !== lastText) {
           textRef.current.textContent = text;
+          textRef.current.title = status.voices
+            .map((voice) => voice.source || voice.filename)
+            .filter(Boolean)
+            .join("\n");
           lastText = text;
         }
       }
@@ -127,7 +158,7 @@ export default function SamplerHud({ targetRef, isMidi, low }) {
     return () => {
       cancelAnimationFrame(frame);
       targetRef.current?.style.removeProperty("--sound-level");
-      for (const key of lit.values()) key.classList.remove("is-sounding", "is-loading", "is-error");
+      for (const { key } of lit.values()) key.classList.remove("is-sounding", "is-loading", "is-error");
     };
   }, [targetRef]);
 

@@ -84,6 +84,8 @@ for (const path of Object.keys(lists).sort()) {
       number: Number(number),
       url: AUDIO_BASE + file.split("/").map(encodeURIComponent).join("/"),
       start: seconds(time),
+      source: file,
+      filename: file.split("/").pop(),
       clip: AUDIO_CLIPS_INDEX.clips[`${folder}/${String(Number(number)).padStart(2, "0")}`],
     });
   }
@@ -524,6 +526,9 @@ export function synthNoteOn(note, force = 0.8) {
     note,
     clip: clip.number,
     year: currentYear,
+    source: clip.source,
+    filename: clip.filename,
+    start: clip.start,
     status: "loading",
     startedAt: 0,
     duration: 0,

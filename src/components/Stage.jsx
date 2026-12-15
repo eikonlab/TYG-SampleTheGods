@@ -36,7 +36,7 @@ function randomAppear() {
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // Un cadre : titre dans le filet du haut, date (ou lecture vidéo) dans celui du bas.
-function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
+function MediaBox({ item, aspect, sound, volume, active, keyIndex, onAspect, onFailed }) {
   const t = useT();
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(item.duration || 0);
@@ -98,7 +98,13 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
   }
 
   return (
-    <div className="term-box" style={{ flexGrow: aspect }}>
+    <div
+      className={`term-box${active ? " is-active" : ""}`}
+      data-media-key={keyIndex}
+      data-media-kind={item.kind}
+      data-media-name={item.name}
+      style={{ flexGrow: aspect, "--media-progress": 0 }}
+    >
       {item.kind === "video" ? (
         <video
           className="term-img"
@@ -126,6 +132,10 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
             const video = event.currentTarget;
             const elapsed = Math.max(0, video.currentTime - item.segmentStart);
             setTime(elapsed);
+            event.currentTarget.parentElement?.style.setProperty(
+              "--media-progress",
+              duration ? String(Math.min(1, elapsed / duration)) : "0",
+            );
             if (!item.segmentEnd || video.currentTime < item.segmentEnd - 0.03) return;
             if (active) {
               video.currentTime = item.segmentStart;
@@ -160,6 +170,10 @@ function MediaBox({ item, aspect, sound, volume, active, onAspect, onFailed }) {
         />
       )}
       <span className="term-box-label is-bottom">{footer}</span>
+      <span className="media-source-line" title={item.path}>
+        {item.kind === "video" ? `VIDEO  ${item.name}` : "AUDIO  —"}
+      </span>
+      <span className="media-progress-line" aria-hidden="true" />
     </div>
   );
 }
@@ -198,6 +212,7 @@ function MediaGroup({ entry, sound, volume, onMediaFailed }) {
             aspect={aspectOf(item)}
             sound={sound}
             volume={volume}
+            keyIndex={(entry.triggers ?? []).find((trigger) => trigger.item === item)?.key}
             active={activeItems.has(item)}
             onAspect={(value) => setAspects((current) => ({ ...current, [item.id]: value }))}
             onFailed={() => {

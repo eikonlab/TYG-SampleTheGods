@@ -3,7 +3,7 @@ import { toAscii } from "./format.js";
 import { useT } from "../i18n.js";
 
 /*
- * Timeline.jsx — LA FRISE DES ANNÉES (colonne de droite)
+ * Timeline.jsx — LA FRISE DES ANNÉES (colonne de gauche)
  * Un trait par année : long si l'année contient des médias, court sinon.
  * L'année choisie est écrite en jaune. Cliquer sur un trait y va directement.
  * L'année choisie reste toujours au milieu de la colonne : c'est la frise
