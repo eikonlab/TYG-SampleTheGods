@@ -87,7 +87,15 @@ export function createInitialState(langMode = "random") {
 function selectYear(state, index) {
   if (index === state.selectedYear) return state;
 
-  return addToLog({ ...state, selectedYear: index, keyOffset: 0, playedKeys: new Set() }, cdEntry(index));
+  const withoutYearHeadings = state.log.filter((entry) => entry.type !== "cd");
+  const next = {
+    ...state,
+    selectedYear: index,
+    keyOffset: 0,
+    playedKeys: new Set(),
+    log: withoutYearHeadings,
+  };
+  return addToLog(next, cdEntry(index));
 }
 
 function noteOn(state, key, time = performance.now(), overview = false) {

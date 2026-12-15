@@ -447,7 +447,7 @@ export default function App() {
     shownYear.current = state.selectedYear;
     if (!crt) return;
     playYearChangeGlitch();
-    bumpShake(2); // changement d'année = interaction : secoue l'écran
+    if (fxRef.current.destroy >= 0.999) bumpShake(0.15);
     if (effectValue(fxRef.current, "glitch") <= 0) return; // bug visuel coupé dans le panneau
     const GLITCH_LENGTH = [180, 650];
     const [min, max] = GLITCH_LENGTH;
