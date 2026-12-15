@@ -38,10 +38,14 @@ function rootIdentity() {
   }
 }
 
-export function readMediaIndex() {
+export function readMediaIndex(options = {}) {
   try {
     const manifest = JSON.parse(fs.readFileSync(INDEX_FILE, "utf8"));
-    if (manifest.schema !== SCHEMA || manifest.root !== rootIdentity() || !Array.isArray(manifest.files)) return null;
+    if (
+      manifest.schema !== SCHEMA ||
+      (!options.allowMissingRoot && manifest.root !== rootIdentity()) ||
+      !Array.isArray(manifest.files)
+    ) return null;
     return manifest;
   } catch {
     return null;

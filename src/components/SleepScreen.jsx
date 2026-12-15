@@ -304,7 +304,7 @@ export default function SleepScreen({ since, prompt }) {
       {/* En haut : sortie d'une commande, comme si on avait tapé figlet dans le terminal. */}
       <div className="sleep-play" ref={playRef}>
         <div className="term-line">
-          {prompt} figlet <span ref={playCommandRef}>{firstPlay.command}</span>
+          {prompt} <span ref={playCommandRef}>{firstPlay.command}</span>
         </div>
         <pre className="sleep-play-art" ref={playArtRef} aria-label={firstPlay.command}>
           {firstPlay.art}

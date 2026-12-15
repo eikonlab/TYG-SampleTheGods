@@ -56,9 +56,27 @@ const scan = { running: false, done: 0, total: 0, current: "", files: 0, disk: t
 // Lecture du disque partagée. Un index valide est servi immédiatement ; s'il n'existe
 // pas, il est construit de façon atomique avant que le module virtuel soit chargé.
 let scanPromise = null;
+function runtimeMediaFiles(files) {
+  if (!LOCAL_CACHE_READY) return files;
+  return files.map((file) => {
+    const extension = file.path.split(".").pop().toLowerCase();
+    const video = ["mp4", "mov", "m4v"].includes(extension);
+    const webPath = path.join(WEB_DIR, file.path + (video ? ".mp4" : ".webp"));
+    const thumbPath = path.join(WEB_DIR, file.path + ".thumb.webp");
+    const web = fs.existsSync(webPath);
+    const thumb = fs.existsSync(thumbPath);
+    return {
+      ...file,
+      web,
+      thumb,
+      available: web && (video || fs.existsSync(webPath)),
+    };
+  });
+}
+
 function scanDisk() {
   if (!scanPromise) {
-    const cached = readMediaIndex();
+    const cached = readMediaIndex({ allowMissingRoot: LOCAL_CACHE_READY });
     if (cached) {
       Object.assign(scan, {
         running: false,
@@ -66,11 +84,13 @@ function scanDisk() {
         total: 1,
         current: "",
         files: cached.files.length,
-        disk: cached.available !== false && diskReady(),
+        disk: diskReady(),
         ms: 0,
       });
       scanPromise = Promise.resolve(
-        scan.disk ? cached.files : cached.files.map((file) => ({ ...file, available: false })),
+        scan.disk
+          ? runtimeMediaFiles(cached.files)
+          : cached.files.map((file) => ({ ...file, available: false })),
       );
       return scanPromise;
     }
@@ -213,7 +233,7 @@ function archiveFiles() {
       // Sons du sampler : listes src/audio/extraits/<année>.txt refaites au démarrage
       // à partir des dossiers <année>/AUDIO, puis à chaque son ajouté ou supprimé.
       if (fs.existsSync(IMG_DIR)) buildExtraits();
-      const cached = readMediaIndex();
+      const cached = readMediaIndex({ allowMissingRoot: LOCAL_CACHE_READY });
       scanDisk();
       if (cached && fs.existsSync(IMG_DIR)) {
         const started = Date.now();
