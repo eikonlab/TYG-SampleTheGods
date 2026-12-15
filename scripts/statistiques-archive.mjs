@@ -77,6 +77,10 @@ const minimumImages = Number.isFinite(Number(policy.minimumImages)) ? Math.max(0
 const included = new Set((policy.include ?? []).map(String));
 const excluded = new Set((policy.exclude ?? []).map(String));
 const localCache = readLocalCacheConfig();
+const sourceMounted = fs.existsSync(SOURCE);
+const cacheReady = !!localCache &&
+  fs.existsSync(localCache.mediaWeb) &&
+  fs.existsSync(localCache.audioClips);
 const years = new Set([
   ...directoryYears(SOURCE),
   ...directoryYears(AUDIO),
@@ -94,18 +98,42 @@ for (const folder of [...years].sort()) {
   const files = manifest.files.filter((file) => file.path.startsWith(`${folder}/`));
   const images = files.filter((file) => IMAGE.has(file.path.split(".").pop().toLowerCase()));
   const videos = files.filter((file) => VIDEO.has(file.path.split(".").pop().toLowerCase()));
-  const sourceAudio = countFiles(path.join(AUDIO, folder, "AUDIO"), AUDIO_FILES);
+  const sourceAudio = sourceMounted ? countFiles(path.join(AUDIO, folder, "AUDIO"), AUDIO_FILES) : null;
   const audioFolder = fs.existsSync(path.join(AUDIO, folder, "AUDIO"));
   const assignments = countAssignments(path.join(LISTS, `${year}.txt`));
   const generated = Object.values(clips).filter((clip) => clip.year === year).length;
-  const missingProxy = files.filter((file) => !file.web || !file.thumb).length;
+  const missingLocalAudio = cacheReady
+    ? Object.values(clips)
+      .filter((clip) => clip.year === year)
+      .filter((clip) => !fs.existsSync(path.join(
+        localCache.audioClips,
+        year,
+        `${String(clip.number).padStart(2, "0")}.m4a`,
+      ))).length
+    : 0;
+  const missingProxy = files.filter((file) => {
+    if (!cacheReady) return !file.web || !file.thumb;
+    const extension = file.path.split(".").pop().toLowerCase();
+    const video = VIDEO.has(extension);
+    return !fs.existsSync(path.join(
+      localCache.mediaWeb,
+      file.path + (video ? ".mp4" : ".webp"),
+    )) || !fs.existsSync(path.join(
+      localCache.mediaWeb,
+      file.path + ".thumb.webp",
+    ));
+  }).length;
   const missing = [];
-  if (!fs.existsSync(path.join(SOURCE, folder, "IMG"))) missing.push("IMG/");
-  if (!fs.existsSync(path.join(SOURCE, folder, "VIDEO"))) missing.push("VIDEO/");
-  if (!audioFolder) missing.push("AUDIO/ absent");
-  else if (!sourceAudio) missing.push("AUDIO vide / muet");
-  if (sourceAudio && assignments < 76) missing.push(`${76 - assignments} extraits`);
+  if (sourceMounted) {
+    if (!fs.existsSync(path.join(SOURCE, folder, "IMG"))) missing.push("IMG/");
+    if (!fs.existsSync(path.join(SOURCE, folder, "VIDEO"))) missing.push("VIDEO/");
+    if (!audioFolder) missing.push("AUDIO/ absent");
+    else if (!sourceAudio) missing.push("AUDIO vide / muet");
+    if (sourceAudio && assignments < 76) missing.push(`${76 - assignments} extraits`);
+  }
   if (sourceAudio && generated < assignments) missing.push(`${assignments - generated} clips AAC`);
+  if (!sourceMounted && generated < assignments) missing.push(`${assignments - generated} clips AAC absents du cache`);
+  if (missingLocalAudio) missing.push(`${missingLocalAudio} AAC locaux absents`);
   if (missingProxy) missing.push(`${missingProxy} dérivés`);
 
   let policyStatus = "incluse";
@@ -135,12 +163,15 @@ if (jsonMode) {
   console.log(JSON.stringify({
     index: INDEX_FILE,
     localCache: localCache?.output ?? null,
+    sourceMounted,
+    cacheReady,
     updatedAt: manifest.updatedAt,
     source: SOURCE,
     years: displayed,
   }, null, 2));
 } else {
   console.log(`\nArchive : ${SOURCE}`);
+  console.log(`Disque  : ${sourceMounted ? "monté" : "débranché (diagnostic du cache local)"}`);
   console.log(`Index   : ${manifest.updatedAt ?? "date inconnue"} (${manifest.files.length} médias)`);
   console.log(`Cache   : ${localCache?.output ?? "non configuré"}`);
   console.log("");
@@ -151,7 +182,7 @@ if (jsonMode) {
     if (row.policy !== "incluse") detail.push(row.policy);
     console.log(
       `${row.year.padEnd(8)}  ${String(row.images).padStart(4)}  ${String(row.videos).padStart(6)}  ` +
-      `${String(row.audioSources).padStart(5)}  ${String(row.assignments).padStart(8)}  ` +
+      `${String(row.audioSources ?? "-").padStart(5)}  ${String(row.assignments).padStart(8)}  ` +
       `${String(row.audioClips).padStart(3)}  ${String(row.missingProxy).padStart(16)}  ` +
       `${detail.length ? detail.join(", ") : "complet"}`,
     );
