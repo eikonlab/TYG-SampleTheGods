@@ -108,7 +108,7 @@ async function digest(file) {
 async function listCandidates(dir, prefix = "", output = []) {
   const entries = await fs.promises.readdir(dir, { withFileTypes: true });
   for (const entry of entries) {
-    if (/^[.@#_]/.test(entry.name)) continue;
+    if (/^[.@#_]/.test(entry.name) || /^(?:in|out)$/i.test(entry.name)) continue;
     const relative = prefix + entry.name;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) await listCandidates(full, relative + "/", output);

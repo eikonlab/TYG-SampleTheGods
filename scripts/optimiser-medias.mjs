@@ -73,7 +73,7 @@ const requireFfmpeg = process.argv.includes("--require-ffmpeg");
 function listFiles(dir, prefix = "") {
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (/^[.@#_]/.test(entry.name)) continue;
+    if (/^[.@#_]/.test(entry.name) || /^(?:in|out)$/i.test(entry.name)) continue;
     const relative = prefix + entry.name;
     if (entry.isDirectory()) {
       files.push(...listFiles(path.join(dir, entry.name), relative + "/"));
