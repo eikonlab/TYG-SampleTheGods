@@ -3,10 +3,10 @@ import { useT } from "../i18n.js";
 
 /*
  * Caption.jsx — LA LÉGENDE (sous la scène)
- * À gauche : nom du fichier joué (rien avant la première touche).
+ * À gauche : nom du fichier image joué, et juste dessous le nom du .wav actif.
  * À droite, toujours en gris : sa position ("3/27") ou le nombre de médias ("27 médias").
  */
-export default function Caption({ year, log }) {
+export default function Caption({ year, log, audioRef }) {
   const t = useT();
   const last = log[log.length - 1];
   const media = last && last.type === "media" ? last.items : [];
@@ -19,8 +19,13 @@ export default function Caption({ year, log }) {
 
   return (
     <div className="caption">
-      <span>{media.length > 0 && <span className="term-highlight">{media.map(mediaTitle).join(" + ")}</span>}</span>
-      <span className="dim">{positions.length ? `${positions.join(" + ")}/${total}` : toAscii(mediaCount(total, t))}</span>
+      <div className="caption-main">
+        <span className="caption-media">
+          {media.length > 0 && <span className="term-highlight">{media.map(mediaTitle).join(" + ")}</span>}
+        </span>
+        <span className="caption-audio" ref={audioRef} aria-label={t("audioHud")} />
+      </div>
+      <span className="caption-count dim">{positions.length ? `${positions.join(" + ")}/${total}` : toAscii(mediaCount(total, t))}</span>
     </div>
   );
 }

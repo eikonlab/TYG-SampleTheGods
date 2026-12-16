@@ -517,6 +517,7 @@ export default function App() {
   const WRECK_INTERF = 0.35;
 
   const mainRef = useRef(null);
+  const captionAudioRef = useRef(null);
   const distortMap = useRef(null); // <feDisplacementMap> : force des lignes de distorsion
   const distortRoll = useRef(null); // <feOffset> : fait défiler les bandes
   const shake = useRef({ energy: 0, shown: 0, frame: 0, lastTime: 0, roll: 0, kick: 0, vhold: 0, rollLeft: 0, hum: 0, interf: 0 });
@@ -759,7 +760,7 @@ export default function App() {
         />
       </section>
 
-      <Caption year={year} log={state.log} />
+      <Caption year={year} log={state.log} audioRef={captionAudioRef} />
 
       {!chromeHidden && (
         <KeyStrip
@@ -772,10 +773,8 @@ export default function App() {
         />
       )}
 
-      {/* Toujours visible (même avec Échap) : descend en bas de l'écran quand le piano est masqué.
-          Dans <main>, sous le calque cathodique : subit les mêmes effets que le reste de l'écran
-          (lignes, masque, lueur, tremblement, distorsion…). */}
-      <SamplerHud targetRef={mainRef} isMidi={midi.connected} low={chromeHidden} />
+      {/* Synchronisation visuelle du sampler (niveau sonore, touches du piano, médias et .wav dans la légende). */}
+      <SamplerHud targetRef={mainRef} audioRef={captionAudioRef} isMidi={midi.connected} />
 
       {/* Filtre des lignes de distorsion horizontales (utilisé pendant le tremblement).
           baseFrequency "0 0.025" : 0 = bandes parfaitement horizontales, 0.025 = hauteur des bandes. */}
