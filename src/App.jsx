@@ -760,7 +760,7 @@ export default function App() {
         />
       </section>
 
-      <Caption year={year} log={state.log} audioRef={captionAudioRef} />
+      <Caption audioRef={captionAudioRef} />
 
       {!chromeHidden && (
         <KeyStrip
