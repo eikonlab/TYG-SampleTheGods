@@ -170,9 +170,6 @@ function MediaBox({ item, aspect, sound, volume, active, keyIndex, onAspect, onF
         />
       )}
       <span className="term-box-label is-bottom">{footer}</span>
-      <span className="media-source-line" title={item.path}>
-        {item.kind === "video" ? `VIDEO  ${item.name}` : "AUDIO  —"}
-      </span>
       <span className="media-progress-line" aria-hidden="true" />
     </div>
   );

@@ -309,7 +309,7 @@ button {
   --media-indent: 48px; /* marge à gauche des images */
   margin-left: var(--media-indent);
   max-width: calc(100% - var(--media-indent));
-  padding: 0.7em 0 2.1em; /* place pour titres, source et progression */
+  padding: 0.7em 0; /* place pour les titres posés sur les filets */
 }
 
 .term-box {
@@ -351,23 +351,6 @@ button {
   object-fit: contain;
 }
 
-.media-source-line {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 7px);
-  max-width: 100%;
-  color: var(--dim);
-  font: 11px/1.2 var(--mono);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: 0;
-}
-
-.term-box.is-active .media-source-line {
-  opacity: 1;
-}
-
 .media-progress-line {
   position: absolute;
   left: 0;
@@ -384,13 +367,8 @@ button {
   opacity: 1;
 }
 
-.term-box.is-media-loading .media-source-line,
 .term-box.is-media-loading .media-progress-line {
   opacity: 0.45;
-}
-
-.term-box.is-media-error .media-source-line {
-  color: #ff5a4e;
 }
 
 /* Apparition (très courte) déstructurée, images seulement (pas les vidéos).

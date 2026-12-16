@@ -72,16 +72,6 @@ export default function SamplerHud({ targetRef, audioRef, isMidi }) {
           media.style.setProperty("--media-progress", voice.progress.toFixed(3));
           media.classList.toggle("is-media-loading", voice.status === "loading");
           media.classList.toggle("is-media-error", voice.status === "error");
-          const source = media.querySelector(".media-source-line");
-          const mediaStatus = voice.status === "loading"
-            ? "AUDIO  chargement…"
-            : voice.status === "error"
-              ? "AUDIO  source inaccessible"
-              : `AUDIO  ${voice.filename}  [${voice.progress.toFixed(2)}]`;
-          if (source) {
-            source.textContent = mediaStatus;
-            source.title = voice.source || "";
-          }
         }
       }
       for (const [note, previous] of lit) {
@@ -95,8 +85,6 @@ export default function SamplerHud({ targetRef, audioRef, isMidi }) {
         if (media) {
           media.style.removeProperty("--media-progress");
           media.classList.remove("is-media-loading", "is-media-error");
-          const source = media.querySelector(".media-source-line");
-          if (source) source.textContent = "AUDIO  —";
         }
       }
       lit = nowLit;
