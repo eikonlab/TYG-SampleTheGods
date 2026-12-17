@@ -4,7 +4,7 @@ import FxPanel from "./components/FxPanel.jsx";
 import KeyStrip, { noteForKey } from "./components/KeyStrip.jsx";
 import PerfHud from "./components/PerfHud.jsx";
 import SamplerHud from "./components/SamplerHud.jsx";
-import { KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS, SLEEP_PROMPTS } from "./constants.js";
+import { IDLE_HINT_AFTER_MS, KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS, SLEEP_PROMPTS } from "./constants.js";
 import Stage from "./components/Stage.jsx";
 import Timeline from "./components/Timeline.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -84,6 +84,7 @@ export default function App() {
   //   "asleep" → terminal vidé (images effacées) : « Last login… » + « young gods ~ % █ »
   // N'importe quelle touche pendant l'animation l'annule (rien n'est effacé).
   const [sleepPhase, setSleepPhase] = useState("asleep"); // "awake" | "typing" | "wiping" | "asleep"
+  const [idleHint, setIdleHint] = useState(false); // rappel discret après IDLE_HINT_AFTER_MS sans touche
   const [typed, setTyped] = useState(""); // lettres de « clear » déjà tapées
   const [sleepSince, setSleepSince] = useState(() => new Date());
   const [sleepPrompt, setSleepPrompt] = useState(() => SLEEP_PROMPTS[0]);
@@ -100,6 +101,7 @@ export default function App() {
       sleepTimers.current.push(setTimeout(fn, ms));
     }
     function goToSleep() {
+      setIdleHint(false);
       setSleepPrompt((current) => {
         const alternatives = SLEEP_PROMPTS.filter((prompt) => prompt !== current);
         return alternatives[Math.floor(Math.random() * alternatives.length)];
@@ -125,6 +127,8 @@ export default function App() {
       sleepTimers.current = [];
       phaseRef.current = "awake";
       setSleepPhase("awake");
+      setIdleHint(false);
+      later(IDLE_HINT_AFTER_MS, () => setIdleHint(true));
       later(SLEEP_AFTER_MS, goToSleep);
     }
     // Une autre touche : ne retire pas l'invite, mais si on est déjà réveillé (ou en
@@ -746,6 +750,7 @@ export default function App() {
           log={state.log}
           started={state.started}
           sleepPhase={sleepPhase}
+          idleHint={sleepPhase === "awake" && idleHint}
           sleepSince={sleepSince}
           sleepPrompt={sleepPrompt}
           typed={typed}

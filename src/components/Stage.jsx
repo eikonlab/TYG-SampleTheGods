@@ -262,7 +262,7 @@ function TextEntry({ entry, isLast }) {
 // Veille (voir App.jsx) : sleepPhase = "awake" | "typing" | "wiping" | "asleep"
 //   typing / wiping → « young gods ~ % clear » en bas ; wiping → le flux s'efface vers le haut
 //   asleep          → « Last login… » + « young gods ~ % █ » (sleepSince = date de la veille)
-export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", sleepSince, sleepPrompt, typed = "" }) {
+export default function Stage({ year, log, started, videoVolume = 1, onMediaFailed, sleepPhase = "awake", idleHint = false, sleepSince, sleepPrompt, typed = "" }) {
   const t = useT();
 
   return (
@@ -296,6 +296,7 @@ export default function Stage({ year, log, started, videoVolume = 1, onMediaFail
         ) : (
           <div className="term-line">
             <span className="term-cursor" aria-hidden="true" />
+            {idleHint && <span className="sleep-hint is-idle">   {t("sleepHint")}</span>}
           </div>
         )}
       </div>

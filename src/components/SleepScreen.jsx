@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { YEARS } from "../data/years.js";
-import { useT } from "../i18n.js";
+import { translate, useT } from "../i18n.js";
 import { mediaDate, toAscii } from "./format.js";
 import { figlet } from "./figlet.js";
 
@@ -29,22 +29,28 @@ import { figlet } from "./figlet.js";
  *   GLITCH    = probabilité d'un petit accroc à chaque image (~60 par seconde) pendant l'affichage
  */
 
-// « Joue du clavier » en haut de l'écran de veille, dans une langue au hasard à chaque
-// nouvelle photo (jamais deux fois la même d'affilée). Chaque phrase = 2 lignes de grandes lettres.
+// « Joue du clavier » en haut de l'écran de veille, synchronisé avec la date
+// de dernière activation et l'invite du bas (rotation toutes les LANG_ROTATE_MS).
 const PLAY_TEXTS = [
-  { command: "play the keyboard", lines: ["PLAY THE", "KEYBOARD"] },
-  { command: "joue du clavier", lines: ["JOUE DU", "CLAVIER"] },
-  { command: "spiel tastatur", lines: ["SPIEL", "TASTATUR"] },
-  { command: "suona la tastiera", lines: ["SUONA LA", "TASTIERA"] },
+  { lang: "en", command: "play the keyboard", lines: ["PLAY THE", "KEYBOARD"] },
+  { lang: "fr", command: "joue du clavier", lines: ["JOUE DU", "CLAVIER"] },
+  { lang: "de", command: "spiel keyboard", lines: ["SPIEL", "KEYBOARD"] },
+  { lang: "it", command: "suona la tastiera", lines: ["SUONA LA", "TASTIERA"] },
 ];
-let lastPlay = -1;
-function randomPlay() {
-  let i;
-  do i = randomInt(PLAY_TEXTS.length);
-  while (PLAY_TEXTS.length > 1 && i === lastPlay);
-  lastPlay = i;
-  const { command, lines } = PLAY_TEXTS[i];
-  return { command, art: lines.map(figlet).join("\n") };
+const PLAY_ITEMS = PLAY_TEXTS.map((entry) => ({
+  ...entry,
+  art: entry.lines.map(figlet).join("\n"),
+}));
+// Largeur de la ligne la plus longue (en caractères) : la taille du figlet reste
+// identique dans les 4 langues pour éviter que la photo ASCII saute au changement.
+const MAX_PLAY_COLS = Math.max(
+  ...PLAY_ITEMS.flatMap((item) => item.art.split("\n").map((line) => line.length)),
+);
+const LANG_ROTATE_MS = 5500;
+
+function initialPlayIndex(lang) {
+  const index = PLAY_ITEMS.findIndex((item) => item.lang === lang);
+  return index >= 0 ? index : 0;
 }
 
 const RAMP = " .,:;-~=+*xX%#@";
@@ -143,13 +149,19 @@ export default function SleepScreen({ since, prompt }) {
   const afterRef = useRef(null); // lignes en dessous
   const captionRef = useRef(null);
   const playRef = useRef(null);
-  const playCommandRef = useRef(null);
-  const playArtRef = useRef(null);
-  const [firstPlay] = useState(randomPlay);
+  const [playIndex, setPlayIndex] = useState(() => initialPlayIndex(t.lang));
+  const play = PLAY_ITEMS[playIndex];
+
+  // Rotation des 4 langues (FR/DE/EN/IT) en boucle, synchronisée entre le titre et le bas.
+  useEffect(() => {
+    const id = setInterval(() => {
+      setPlayIndex((current) => (current + 1) % PLAY_ITEMS.length);
+    }, LANG_ROTATE_MS);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    let turn = 0;
     let timer = 0;
     let frame = 0;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -194,14 +206,6 @@ export default function SleepScreen({ since, prompt }) {
           continue;
         }
         if (cancelled) return;
-
-        // Nouvelle photo → « joue du piano » dans une autre langue (sauf au tout premier tour).
-        if (turn++ > 0 && playArtRef.current) {
-          const play = randomPlay();
-          playCommandRef.current.textContent = play.command;
-          playArtRef.current.textContent = play.art;
-          playArtRef.current.setAttribute("aria-label", play.command);
-        }
 
         const { cols, rows, size } = measure(
           terminal,
@@ -301,16 +305,16 @@ export default function SleepScreen({ since, prompt }) {
 
   return (
     <>
-      {/* En haut : sortie d'une commande, comme si on avait tapé figlet dans le terminal. */}
-      <div className="sleep-play" ref={playRef}>
-        <div className="term-line">
-          {prompt} <span ref={playCommandRef}>{firstPlay.command}</span>
+      {/* En haut : sortie d'une commande, en grandes lettres de blocs jaunes pleine largeur. */}
+      <div className="sleep-play" ref={playRef} style={{ "--play-cols": MAX_PLAY_COLS }}>
+        <div className="term-line dim">
+          {prompt} <span>{play.command}</span>
         </div>
-        <pre className="sleep-play-art" ref={playArtRef} aria-label={firstPlay.command}>
-          {firstPlay.art}
+        <pre className="sleep-play-art" aria-label={play.command}>
+          {play.art}
         </pre>
       </div>
-      <div className="term-line dim">{t("sleepLogin", { date: loginDate(since) })}</div>
+      <div className="term-line dim">{translate(play.lang, "sleepLogin", { date: loginDate(since) })}</div>
       <div className="term-line is-clip">
         {prompt} <span ref={commandRef} />
       </div>
@@ -322,7 +326,7 @@ export default function SleepScreen({ since, prompt }) {
       <div className="term-line dim sleep-caption" ref={captionRef} />
       <div className="term-line">
         {prompt} <span className="term-cursor" aria-hidden="true" />
-        <span className="sleep-hint">   {t("sleepHint")}</span>
+        <span className="sleep-hint">   {translate(play.lang, "sleepHint")}</span>
       </div>
     </>
   );

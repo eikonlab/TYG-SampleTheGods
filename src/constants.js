@@ -21,7 +21,8 @@ export const FIRST_MIDI_NOTE = 28;    // Akai 76 touches : E1 (28) à G7 (103), 
 
 // Écran de démarrage / veille (SleepScreen.jsx) : un terminal au repos avec une invite variable.
 export const SLEEP_PROMPTS = ["young-gods@super-ready ~ %", "young-gods@fragmente ~ %"];
-export const SLEEP_AFTER_MS = 5 * 60 * 1000; // retour à l'écran de veille après 5 minutes sans activité
+export const SLEEP_AFTER_MS = 90 * 1000;      // retour à l'écran de veille après 90 secondes sans activité
+export const IDLE_HINT_AFTER_MS = 15 * 1000;  // rappel discret à côté du curseur après 15 secondes sans activité
 
 // Scène (flux façon terminal)
 export const LOG_MAX = 80;            // nombre d'entrées gardées dans le flux (les plus anciennes sortent par le haut)
