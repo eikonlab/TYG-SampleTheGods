@@ -4,7 +4,8 @@ import FxPanel from "./components/FxPanel.jsx";
 import KeyStrip, { noteForKey } from "./components/KeyStrip.jsx";
 import PerfHud from "./components/PerfHud.jsx";
 import SamplerHud from "./components/SamplerHud.jsx";
-import { IDLE_HINT_AFTER_MS, KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS, SLEEP_PROMPTS } from "./constants.js";
+import { CHORD_MS, IDLE_HINT_AFTER_MS, KEY_COUNT, MIDI_KEY_COUNT, SLEEP_AFTER_MS, SLEEP_PROMPTS } from "./constants.js";
+import { flushAnalytics, track } from "./analytics.js";
 import Stage from "./components/Stage.jsx";
 import Timeline from "./components/Timeline.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -88,10 +89,13 @@ export default function App() {
   const [typed, setTyped] = useState(""); // lettres de « clear » déjà tapées
   const [sleepSince, setSleepSince] = useState(() => new Date());
   const [sleepPrompt, setSleepPrompt] = useState(() => SLEEP_PROMPTS[0]);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const sessionRef = useRef({ startedAt: 0, lastNoteAt: 0, keys: 0, destroyPeak: 0 });
   const sleepTimers = useRef([]);
   const phaseRef = useRef("asleep");
   phaseRef.current = sleepPhase;
-  const [{ wake, keepAwake }] = useState(() => {
+  const [{ wake, keepAwake, recordNote }] = useState(() => {
     const CLEAR = "clear";
     const TYPE_MS = 110; // temps entre deux lettres
     const PAUSE_MS = 350; // pause après « clear », comme si on appuyait sur Entrée
@@ -102,6 +106,13 @@ export default function App() {
     }
     function goToSleep() {
       setIdleHint(false);
+      if (sessionRef.current.startedAt > 0) {
+        const s = sessionRef.current;
+        const durationSec = Math.round(Math.max(0, s.lastNoteAt - s.startedAt) / 1000);
+        track("session_end", { durationSec, keys: s.keys, destroyPeak: s.destroyPeak });
+        flushAnalytics();
+        sessionRef.current = { startedAt: 0, lastNoteAt: 0, keys: 0, destroyPeak: 0 };
+      }
       setSleepPrompt((current) => {
         const alternatives = SLEEP_PROMPTS.filter((prompt) => prompt !== current);
         return alternatives[Math.floor(Math.random() * alternatives.length)];
@@ -123,20 +134,39 @@ export default function App() {
     }
     // Une note jouée : réveil (retire l'invite) et compte à rebours relancé.
     function wake() {
+      const wasAsleep = phaseRef.current === "asleep";
       sleepTimers.current.forEach(clearTimeout);
       sleepTimers.current = [];
       phaseRef.current = "awake";
       setSleepPhase("awake");
       setIdleHint(false);
+      if (wasAsleep) {
+        const now = Date.now();
+        sessionRef.current = { startedAt: now, lastNoteAt: now, keys: 0, destroyPeak: 0 };
+        track("session_start", { year: YEARS[stateRef.current.selectedYear]?.name ?? "" });
+      }
       later(IDLE_HINT_AFTER_MS, () => setIdleHint(true));
       later(SLEEP_AFTER_MS, goToSleep);
+    }
+    function recordNote(key, overview, source) {
+      const current = stateRef.current;
+      if (current.pressedKeys.has(key)) return;
+      const currentYear = YEARS[current.selectedYear];
+      const item = currentYear && itemForKey(currentYear, key, current.keyOffset, overview);
+      const kind = !item || !item.available ? "empty" : item.kind;
+      const now = Date.now();
+      const s = sessionRef.current;
+      const chord = s.keys > 0 && now - s.lastNoteAt < CHORD_MS;
+      s.lastNoteAt = now;
+      s.keys += 1;
+      track("key", { key, year: currentYear?.name ?? "", kind, source, chord });
     }
     // Une autre touche : ne retire pas l'invite, mais si on est déjà réveillé (ou en
     // train de s'endormir) elle compte comme une activité.
     function keepAwake() {
       if (phaseRef.current !== "asleep") wake();
     }
-    return { wake, keepAwake };
+    return { wake, keepAwake, recordNote };
   });
   // Interface affichée : on retire l'écran de chargement (voir index.html).
   useEffect(() => window.chargement?.fini(), []);
@@ -206,8 +236,6 @@ export default function App() {
   }
 
   // Une touche qui ouvre une vidéo ne joue pas d'extrait du sampler : on n'entend que la vidéo.
-  const stateRef = useRef(state);
-  stateRef.current = state;
   const [isVideoKey] = useState(() => (key, overview = midi?.connected ?? false) => {
     const { selectedYear, keyOffset } = stateRef.current;
     const year = YEARS[selectedYear];
@@ -218,7 +246,10 @@ export default function App() {
   // Note enfoncée (clavier d'ordinateur ou MIDI) : réveille l'écran de veille.
   // Les autres actions (molette, z/x, flèches…) passent sans réveiller.
   const [noteDispatch] = useState(() => (action) => {
-    if (action.type === "noteOn") wake();
+    if (action.type === "noteOn") {
+      wake();
+      recordNote(action.key, !!action.overview, action.overview ? "midi" : "keyboard");
+    }
     dispatch(action);
   });
   // Molette de modulation MIDI : en bas → propre, en haut → écran détruit (voir fxSettings.js).
@@ -336,6 +367,7 @@ export default function App() {
   const pointerNote = useRef(-1);
   function handleKeyDown(key) {
     wake(); // clic sur une touche du piano = note jouée
+    recordNote(key, midi.connected, "pointer");
     pointerKey.current = key;
     pointerNote.current = noteForKey(key, midi.connected);
     if (!isVideoKey(key, midi.connected)) synthNoteOn(pointerNote.current);
@@ -448,7 +480,11 @@ export default function App() {
   const shownYear = useRef(state.selectedYear); // année déjà affichée (pas de bug à l'ouverture de la page)
   useEffect(() => {
     if (shownYear.current === state.selectedYear) return;
+    const previousYear = YEARS[shownYear.current]?.name ?? "";
     shownYear.current = state.selectedYear;
+    if (phaseRef.current === "awake") {
+      track("year", { year: YEARS[state.selectedYear]?.name ?? "", from: previousYear });
+    }
     if (!crt) return;
     playYearChangeGlitch();
     if (fxRef.current.destroy >= 0.999) bumpShake(0.15);
@@ -713,6 +749,9 @@ export default function App() {
   // (coupé avec l'effet cathodique, touche §).
   useEffect(() => setSynthDistortion(crt ? fx.destroy : 0), [crt, fx.destroy]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (phaseRef.current === "awake" && fx.destroy > sessionRef.current.destroyPeak) {
+      sessionRef.current.destroyPeak = fx.destroy;
+    }
     if (!shake.current.frame) setRgbSplit(wreckLevel(fx) * WRECK_RGB_PX * 0.3);
   }, [fx.destroy]); // eslint-disable-line react-hooks/exhaustive-deps
 

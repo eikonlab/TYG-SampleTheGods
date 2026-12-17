@@ -9,6 +9,7 @@ import { buildMediaIndex, readMediaIndex } from "./scripts/media-index.mjs";
 import { readAudioClipsIndex } from "./scripts/generer-clips-audio.mjs";
 import { readLocalCacheConfig } from "./scripts/cache-local.mjs";
 import { loadProjectEnv } from "./scripts/env.mjs";
+import { analyticsMiddleware } from "./scripts/analytics.mjs";
 
 loadProjectEnv();
 
@@ -228,6 +229,7 @@ function archiveFiles() {
       return null;
     },
     configureServer(server) {
+      server.middlewares.use(analyticsMiddleware);
       server.middlewares.use(scanProgress);
       server.middlewares.use(diskFiles(server.config.base));
       // Sons du sampler : listes src/audio/extraits/<année>.txt refaites au démarrage
